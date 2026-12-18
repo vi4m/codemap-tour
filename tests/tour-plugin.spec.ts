@@ -217,9 +217,37 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     });
     let routedThread = "browser-test-thread";
     let speechCalls = 0;
+    let choice = { model: "wilga", voice: "emma" };
+    const picks = ["wilga", "reverb", "supertonic", "piper"];
+    const names = ["Wilga PL + EN", "Reverb-TTS", "Supertonic 3", "Piper"];
+    const voices = [
+      ["emma", "james"],
+      ["pl_male_standard"],
+      ["F2", "F5"],
+      ["Lessac"],
+    ];
+    let downloaded = false;
     await page.route("**/tour-test-mcp", async (route) => {
       const params = route.request().postDataJSON();
+      if (params.name === "tour_voice_settings") {
+        choice = params.arguments.choice ?? choice;
+        const models = picks.map((id, i) => ({
+          id,
+          name: names[i],
+          voices: voices[i],
+          mb: [48, 1115, 401, 63][i],
+          installed: id === "supertonic" && downloaded,
+        }));
+        await route.fulfill({
+          json: {
+            content: [],
+            structuredContent: { models, choice, saved: {} },
+          },
+        });
+        return;
+      }
       if (params.name === "tour_narrate") {
+        if (params.arguments.downloadOnly) downloaded = true;
         speechCalls++;
         await route.fulfill({
           json: { content: [], structuredContent: { wav: null } },
@@ -272,7 +300,28 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     await expect(film).toBeVisible();
     await expect(film.locator(".current")).toHaveText(/Worker/);
     await expect(film.locator(".selected")).toHaveText("Input");
+    const openVoices = film.getByRole("button", { name: "Choose voice" });
+    await openVoices.click();
+    const dialog = reader.getByRole("dialog", { name: "Narration settings" });
+    await expect(dialog.locator(".mv-picks button span")).toHaveText([
+      "Wilga PL + EN · Emma",
+      "Reverb-TTS · Standard PL",
+      "Supertonic 3 · F2",
+      "Piper · Lessac",
+    ]);
+    await dialog.getByRole("button", { name: /Supertonic/ }).click();
+    await expect(dialog.getByLabel("Voice", { exact: true })).toHaveValue("F2");
+    await dialog.getByLabel("Voice", { exact: true }).selectOption("F5");
+    await expect(film.locator(".mv-open")).toContainText("F5");
     expect(speechCalls).toBe(0);
+    await dialog.getByRole("button", { name: /Download ·/ }).click();
+    await expect(
+      dialog.getByRole("button", { name: /Supertonic/ }),
+    ).toContainText("Downloaded");
+    await dialog.getByRole("button", { name: /Wilga/ }).click();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(openVoices).toContainText("Emma");
+    expect(speechCalls).toBe(1);
     await film.getByRole("button", { name: "Play", exact: true }).click();
     await expect(film).toHaveAttribute("data-audio", "captions");
     await film.getByRole("button", { name: /Show code/ }).click();

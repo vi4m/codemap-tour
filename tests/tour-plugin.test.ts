@@ -255,7 +255,7 @@ test("the bundled MCP server advertises a native thread tab and serves a complet
   }
   assert.deepEqual(panel.inputSchema.properties, {});
   assert.ok(
-    config.mcpServers["codemap-tour"].args[0].endsWith("/0.3.0/server.mjs"),
+    config.mcpServers["codemap-tour"].args[0].endsWith("/0.4.0/server.mjs"),
   );
   const resource = await client.readResource({
     uri: (reader._meta?.ui as { resourceUri: string }).resourceUri,
@@ -399,6 +399,26 @@ test("the bundled MCP server advertises a native thread tab and serves a complet
     ).isError,
     true,
   );
+  const settingsCall = {
+    name: "tour_voice_settings",
+    arguments: {
+      tourId: tour.review.id,
+      choice: { model: "system", voice: "Default" },
+    },
+  };
+  assert.equal((await call(settingsCall, "another-thread")).isError, true);
+  assert.equal((await call(settingsCall)).isError, undefined);
+  const obsolete = await call({
+    ...voiceCall,
+    arguments: {
+      ...voiceCall.arguments,
+      choice: { model: "piper", voice: "Gosia" },
+    },
+  });
+  assert.deepEqual(obsolete.structuredContent, {
+    failed: "changed",
+    wav: null,
+  });
   const voiceResponse = await call(voiceCall);
   assert.equal(voiceResponse.isError, undefined);
   const wav = (voiceResponse.structuredContent as { wav: string | null }).wav;

@@ -1,3 +1,6 @@
+import { SpeechWorker } from "./speech-worker";
+import { languageFor, type VoicePreferences } from "./voices";
+import type { Choice, SpeechResult } from "../shared/voices";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,7 +29,7 @@ async function macVoice(language: string) {
 
 // Only the host environment can choose an executable or model. No shell and no
 // model-controlled options, filenames, URLs or speech markup.
-async function synthesize(language: string, text: string) {
+async function synthesize(language: string, text: string, custom: boolean) {
   const dir = await mkdtemp(join(tmpdir(), "codemap-speech-"));
   const file = join(dir, "line.wav");
   const lang = language.split("-")[0];
@@ -34,7 +37,7 @@ async function synthesize(language: string, text: string) {
   const model = process.env["CODEMAP_TOUR_VOICE_" + lang.toUpperCase()];
   try {
     let command: string, args: string[];
-    if (piper && model && isAbsolute(piper) && isAbsolute(model)) {
+    if (custom && piper && model && isAbsolute(piper) && isAbsolute(model)) {
       command = piper;
       args = ["-m", model, "-f", file];
     } else if (process.platform === "darwin") {
@@ -77,34 +80,65 @@ async function synthesize(language: string, text: string) {
   }
 }
 
-// Bound memory and work, and coalesce concurrent requests for the same cue.
-const cache = new Map<string, Promise<string>>();
-let active = 0;
-export async function narrate(
-  tour: TourView | null,
-  tourId: string,
-  scene: number,
-  cue: number,
-) {
-  const movie = tour?.scenario.makingOf;
-  const line = movie?.scenes[scene - 1]?.cues[cue - 1];
-  if (tour?.review.id !== tourId || !movie || !line)
-    throw new Error("Unknown Making of cue in this conversation.");
-  const key = JSON.stringify([movie.language, line.text]);
-  let pending = cache.get(key);
-  if (!pending) {
-    if (active >= 3) return { wav: null };
-    if (cache.size >= 12) cache.delete(cache.keys().next().value!);
-    active++;
-    pending = synthesize(movie.language, line.text).finally(() => {
-      active--;
-    });
-    cache.set(key, pending);
+// Keep speech out of the tour snapshot, polling payload and model context.
+export class Narrator {
+  private cache = new Map<string, SpeechResult>();
+  private active = 0;
+  private worker = new SpeechWorker();
+  constructor(private preferences: VoicePreferences) {}
+  close() {
+    this.worker.close();
   }
-  try {
-    return { wav: await pending };
-  } catch {
-    cache.delete(key);
-    return { wav: null };
+
+  narrate(
+    tour: TourView | null,
+    tourId: string,
+    scene: number,
+    cue: number,
+    expected?: Choice,
+    downloadOnly = false,
+  ): SpeechResult {
+    const lang = languageFor(tour, tourId);
+    const movie = tour!.scenario.makingOf!;
+    const line = movie.scenes[scene - 1]?.cues[cue - 1];
+    if (!line) throw Error("Unknown Making of cue in this conversation.");
+    const chosen = this.preferences.settings(lang).choice;
+    if (
+      expected &&
+      (expected.model !== chosen.model || expected.voice !== chosen.voice)
+    )
+      return { wav: null, failed: "changed" };
+    const { model, voice } = chosen;
+    const key = JSON.stringify([movie.language, model, voice, line.text]);
+    let speak: () => Promise<string>;
+    if (model === "system" || model === "custom") {
+      speak = () => synthesize(movie.language, line.text, model === "custom");
+    } else {
+      const job = this.preferences.installer.prepare(model, lang);
+      if (!job.runtime) return job.status;
+      const runtime = job.runtime;
+      speak = () => this.worker.speak(runtime, model, lang, voice, line.text);
+    }
+    if (downloadOnly) return { wav: null };
+    const cached = this.cache.get(key);
+    if (cached) {
+      if (cached.failed) this.cache.delete(key);
+      return cached;
+    }
+    if (this.active >= 3) return { wav: null, pending: "voice" };
+    if (this.cache.size >= 12)
+      this.cache.delete(this.cache.keys().next().value!);
+    const pending: SpeechResult = { wav: null, pending: "voice" };
+    this.cache.set(key, pending);
+    this.active++;
+    void speak()
+      .then((wav) => {
+        this.cache.set(key, { wav });
+      })
+      .catch(() => {
+        this.cache.set(key, { wav: null, failed: "synthesis" });
+      })
+      .finally(() => this.active--);
+    return pending;
   }
 }

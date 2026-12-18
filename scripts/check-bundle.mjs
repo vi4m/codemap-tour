@@ -27,6 +27,7 @@ try {
   for (const name of [
     "tour_publish",
     "tour_narrate",
+    "tour_voice_settings",
     "tour_open",
     "tour_source",
     "tour_annotate",
@@ -38,6 +39,7 @@ try {
     .resourceUri;
   const html = (await client.readResource({ uri })).contents[0].text;
   assert.ok(html.includes("Making of"));
+  assert.ok(html.includes("Choose voice"));
   assert.ok(html.includes("Happy Path"));
   assert.ok(html.includes("Move guide note"));
   assert.ok(html.includes("Concept glossary"));

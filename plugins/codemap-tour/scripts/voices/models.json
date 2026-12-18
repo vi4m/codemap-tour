@@ -1,0 +1,272 @@
+{
+  "wilga": {
+    "repo": "lion-ai/wilga",
+    "revision": "21dc156d4550354d88b2d47da02da6f18b86a87c",
+    "files": {
+      "LICENSE": [
+        19325,
+        "9860b1b7987283dcc66421503a4c70c2f2d69127e34409f5d609198026d4f490"
+      ],
+      "NOTICE": [
+        2181,
+        "fd74754f524572ebd8ed840354d369b31a45cfff3b5b20db65acfd68b5c771ed"
+      ],
+      "en/config.json": [
+        1123,
+        "9477e608d2f58178aeef579cbac8de724b525224c39d0cebce99810cdd2e15f6"
+      ],
+      "en/model.onnx": [
+        24199023,
+        "dd28943b71552ce64eb83f6b81af76c88d707d952f6da9963952b508a427a9ad"
+      ],
+      "licenses/CMUdict.txt": [
+        1754,
+        "bd4ce8e44170a5f9f481310ca85c51de3c4f851a65e679b40e603b143bd3542a"
+      ],
+      "pl/config.json": [
+        1034,
+        "2e78ce2db60dd4142bf1df96b20d23e48c00b7e286afb5812f5c3ec0cac8d7c8"
+      ],
+      "pl/model.onnx": [
+        24195735,
+        "8302b4e8cef3c98b63e65d339495c73caf459a03b5291ba168db78106773f601"
+      ]
+    }
+  },
+  "supertonic": {
+    "repo": "Supertone/supertonic-3",
+    "revision": "3cadd1ee6394adea1bd021217a0e650ede09a323",
+    "files": {
+      "LICENSE": [
+        15007,
+        "0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f"
+      ],
+      "onnx/duration_predictor.onnx": [
+        3700147,
+        "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"
+      ],
+      "onnx/text_encoder.onnx": [
+        36416150,
+        "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff"
+      ],
+      "onnx/tts.json": [
+        8253,
+        "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"
+      ],
+      "onnx/unicode_indexer.json": [
+        277676,
+        "9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f"
+      ],
+      "onnx/vector_estimator.onnx": [
+        256534781,
+        "883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c"
+      ],
+      "onnx/vocoder.onnx": [
+        101424195,
+        "085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba"
+      ],
+      "voice_styles/F1.json": [
+        292046,
+        "bbdec6ee00231c2c742ad05483df5334cab3b52fda3ba38e6a07059c4563dbc2"
+      ],
+      "voice_styles/F2.json": [
+        292423,
+        "7c722c6a72707b1a77f035d67f0d1351ba187738e06f7683e8c72b1df3477fc6"
+      ],
+      "voice_styles/F3.json": [
+        290794,
+        "12f6ef2573baa2defa1128069cb59f203e3ab67c92af77b42df8a0e3a2f7c6ab"
+      ],
+      "voice_styles/F4.json": [
+        291808,
+        "c2fa764c1225a76dfc3e2c73e8aa4f70d9ee48793860eb34c295fff01c2e032b"
+      ],
+      "voice_styles/F5.json": [
+        291479,
+        "45966e73316415626cf41a7d1c6f3b4c70dbc1ba2bee5c1978ef0ce33244fc8d"
+      ],
+      "voice_styles/M1.json": [
+        291748,
+        "e35604687f5d23694b8e91593a93eec0e4eca6c0b02bb8ed69139ab2ea6b0a5b"
+      ],
+      "voice_styles/M2.json": [
+        292055,
+        "b76cbf62bac707c710cf0ae5aba5e31eea1a6339a9734bfae33ab98499534a50"
+      ],
+      "voice_styles/M3.json": [
+        290198,
+        "ea1ac35ccb91b0d7ecad533a2fbd0eec10c91513d8951e3b25fbba99954e159b"
+      ],
+      "voice_styles/M4.json": [
+        291522,
+        "ca8eefad4fcd989c9379032ff3e50738adc547eeb5e221b82593a6d7b3bac303"
+      ],
+      "voice_styles/M5.json": [
+        291469,
+        "dd22b92740314321f8ae11c5e87f8dd60d060f15dd3a632b5adf77f471f77af2"
+      ]
+    }
+  },
+  "reverb": {
+    "repo": "software-mansion/Reverb-TTS",
+    "revision": "72be799c8fb6d56a206d260b425c48bf3bd5943d",
+    "files": {
+      "model/chat_template.jinja": [
+        4168,
+        "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+      ],
+      "model/safetensors/int8/config.json": [
+        5638,
+        "7a4abc54595563cbff6b6c009330fa301d18a28323b88b60d4be3c5828fff004"
+      ],
+      "model/safetensors/int8/model.safetensors": [
+        306580622,
+        "5d57b29ecb504510eeda31c121ac6da2e3fb0bd162f222a58a5f825374edfcb5"
+      ],
+      "model/tokenizer.json": [
+        2170389,
+        "11a8be5d2c46fe27ff15450e91c3cfdfc7b9949f2de8612ae2991d865c51b5fc"
+      ],
+      "model/tokenizer_config.json": [
+        533,
+        "49f78845596a82bf15c83673794bdf9f76f812b11f60ab6a2239d9be65b00676"
+      ],
+      "voices/de_female_standard.json": [
+        6775,
+        "17584e994a0743a0461c82a6dd0493566e2e1f84e617c00a11440016bdef64c7"
+      ],
+      "voices/de_male_standard.json": [
+        9466,
+        "b9ab5c9485fca36c203ac33c9f97b3a500922f6f7de73ca198028639eb2ae8ad"
+      ],
+      "voices/en_female_narrator.json": [
+        14990,
+        "7d7270b9f5134c79427b8d0dbc23f62ce4eebbdbe570b9d3dd90d44ce81d2eff"
+      ],
+      "voices/en_female_whisper.json": [
+        13933,
+        "624959a3eff869858c58583146fa96d188e5845a473d385de33b78694833c1da"
+      ],
+      "voices/en_male_angry.json": [
+        7017,
+        "24ea16c9e15118ea55cc1dabfd4f37901fc5ba0dcc92c6793988d816a2963ea3"
+      ],
+      "voices/en_male_narrator_1.json": [
+        7855,
+        "e69282b398ae1d5adfbb81b462b0ab8d3d5c65c09a64eb72507fa7926e456f69"
+      ],
+      "voices/en_male_narrator_2.json": [
+        14830,
+        "0f57ac5493d7cf89b6152510b9c627c1b49b58d334e42ffa8753006e6abf56aa"
+      ],
+      "voices/es_male_standard_1.json": [
+        5365,
+        "287882480b440cde3b77b6f8e9828776cbbbdf59e0f1a8103302ed0d7cf610bb"
+      ],
+      "voices/es_male_standard_2.json": [
+        8087,
+        "374dc5146b6a6eb11360d0347f91dedf1e186a0af8b8a843cc4af29154e7524e"
+      ],
+      "voices/fr_female_standard.json": [
+        6394,
+        "56895e4055e142fbdbd9b8cade541880d4b5ad3e4d911f844459c3ddced1b1f5"
+      ],
+      "voices/fr_male_standard.json": [
+        7772,
+        "6bdb764082b824729065037d9f61deaf6528f161f862045feb11fedf1e7770ff"
+      ],
+      "voices/it_male_expressive.json": [
+        8770,
+        "7a447a4d69a570608222665179e4de425297b15adc75fd6c5389411d24f8500a"
+      ],
+      "voices/it_male_standard.json": [
+        6448,
+        "ee12da09566c21678a9787423bd70bad6320783b5071cd7e965ba06997cd26e9"
+      ],
+      "voices/pl_male_standard.json": [
+        8867,
+        "5b0b1a001a756a76e8335f2fa8284c65f64325a2639722659e1501192d931309"
+      ],
+      "voices/pt_female_standard.json": [
+        7164,
+        "aafee267501834987340b26fb8e0081148c7ddbc365f737a5c50643702cf5508"
+      ],
+      "voices/pt_male_standard.json": [
+        6436,
+        "0849dbf87865791cca55787359d40b18e845cbc1df97b4f69f456c7bad4567c6"
+      ]
+    }
+  },
+  "omni": {
+    "repo": "mlx-community/OmniVoice-bfloat16",
+    "revision": "6119f7072580cc30c3cbdf496269216b03ad9742",
+    "files": {
+      "audio_tokenizer/LICENSE": [
+        9171,
+        "ac933dc084d119bd20401956b90d11ae87c248b2da62622cd580d82cdf2fa049"
+      ],
+      "audio_tokenizer/config.json": [
+        2531,
+        "eefb20806f7104e77c9a5277c9df0f9bb8826b08eb1d4e8ab2b9829b6ef9fac1"
+      ],
+      "audio_tokenizer/model.safetensors": [
+        805665628,
+        "fe7c5e8785e0a05833e1bfc3e002ec7f55af21e306b2e7154a448c1f54ccfb0d"
+      ],
+      "audio_tokenizer/preprocessor_config.json": [
+        206,
+        "ae61eea88558608ee2fa86d2aec9fce8d99a5ff75d09cb7651ccce21ae1d9084"
+      ],
+      "chat_template.jinja": [
+        4168,
+        "a55ee1b1660128b7098723e0abcd92caa0788061051c62d51cbe87d9cf1974d8"
+      ],
+      "config.json": [
+        2238,
+        "5e359117e13b420c5e0c925d4aba650d624767131f1d1746928f8b850d5dc372"
+      ],
+      "mlx_manifest.json": [
+        568,
+        "bf83bf7f2b66591ab4afd2f4611be26ee18755d8bfd48cf0860616dfb991e8c1"
+      ],
+      "model.safetensors": [
+        1225189510,
+        "56431e08b3cda725358b507e795955188e9a669833cc05ff1ecbe7cec06a78d3"
+      ],
+      "model.safetensors.index.json": [
+        20462,
+        "b986e9b62c95b99a9c3aa1a3e9a91bf51b9d9f525e0379fc7fb4b0596c542f4c"
+      ],
+      "tokenizer.json": [
+        11423986,
+        "408f669b7e2b045fdf54201d815bd364e6667dbd845115da81239c40bc6dcfd1"
+      ],
+      "tokenizer_config.json": [
+        533,
+        "49f78845596a82bf15c83673794bdf9f76f812b11f60ab6a2239d9be65b00676"
+      ]
+    }
+  },
+  "piper": {
+    "repo": "rhasspy/piper-voices",
+    "revision": "fec14c5593f04daee96577858146fbe02efa85b3",
+    "files": {
+      "en/en_US/lessac/medium/en_US-lessac-medium.onnx": [
+        63201294,
+        "5efe09e69902187827af646e1a6e9d269dee769f9877d17b16b1b46eeaaf019f"
+      ],
+      "en/en_US/lessac/medium/en_US-lessac-medium.onnx.json": [
+        4885,
+        "efe19c417bed055f2d69908248c6ba650fa135bc868b0e6abb3da181dab690a0"
+      ],
+      "pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx": [
+        63221984,
+        "d322ded1f1daffeab41bbacd43d6f62ac83a4a5d4d63a297aa39f345f506b358"
+      ],
+      "pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx.json": [
+        6131,
+        "f0cc2f4f53d60274a79bf6ec9d8d17c02e188ae3c7cc170f6d308a97526c351b"
+      ]
+    }
+  }
+}

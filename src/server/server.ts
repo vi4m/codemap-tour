@@ -1,4 +1,6 @@
-import { narrate } from "./narration";
+import { Narrator } from "./narration";
+import { VoicePreferences, languageFor } from "./voices";
+import { voiceChoiceSchema } from "../shared/voices";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -19,11 +21,15 @@ import { lineNoteInputSchema } from "../shared/code-comments";
 import { tourInputSchema, tourNotesSchema } from "./snapshots";
 import { ConversationTours } from "./conversations";
 
-const resourceUri = "ui://codemap-tour/reader-v0.3.0.html";
-const server = new McpServer({ name: "codemap-tour", version: "0.3.0" });
-const tours = new ConversationTours(
+const resourceUri = "ui://codemap-tour/reader-v0.4.0.html";
+const server = new McpServer({ name: "codemap-tour", version: "0.4.0" });
+const dataDir = path.resolve(
   process.env.CODEMAP_TOUR_DATA_DIR || path.join(homedir(), ".codemap-tour"),
 );
+const tours = new ConversationTours(dataDir);
+const preferences = new VoicePreferences(path.join(dataDir, "voices"));
+const narrator = new Narrator(preferences);
+server.server.onclose = () => narrator.close();
 const local = {
   readOnlyHint: true,
   destructiveHint: false,
@@ -150,32 +156,68 @@ server.registerTool(
 );
 
 server.registerTool(
+  "tour_voice_settings",
+  {
+    title: "Narration settings",
+    description:
+      "Read or save local voice preferences for the current film language. No downloads.",
+    inputSchema: z
+      .object({
+        tourId: z.string().uuid(),
+        choice: voiceChoiceSchema.optional(),
+      })
+      .strict(),
+    annotations: { ...local, readOnlyHint: false },
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async ({ tourId, choice }, extra) => {
+    try {
+      const language = languageFor(tours.session(extra).current(), tourId);
+      return result(
+        preferences.settings(language, choice),
+        "Local voice settings.",
+      );
+    } catch (cause) {
+      return error(cause);
+    }
+  },
+);
+
+server.registerTool(
   "tour_narrate",
   {
     title: "Play local narration",
     description:
-      "Return local speech for one existing Making of cue in this conversation.",
+      "Prepare the selected engine on first use and return local speech for an existing cue. Only fixed dependencies and weights are fetched.",
     inputSchema: z
       .object({
         tourId: z.string().uuid(),
         scene: z.number().int().positive(),
         cue: z.number().int().positive(),
+        choice: voiceChoiceSchema.optional(),
+        downloadOnly: z.boolean().optional(),
       })
       .strict(),
-    annotations: local,
+    annotations: { ...local, readOnlyHint: false, openWorldHint: true },
     _meta: { ui: { visibility: ["app"] } },
   },
-  async ({ tourId, scene, cue }, extra) => {
+  async ({ tourId, scene, cue, choice, downloadOnly }, extra) => {
     try {
-      const audio = await narrate(
+      const audio = narrator.narrate(
         tours.session(extra).current(),
         tourId,
         scene,
         cue,
+        choice,
+        downloadOnly,
       );
       return result(
         audio,
-        audio.wav ? "Local narration." : "No local voice. Use timed captions.",
+        audio.pending
+          ? "Preparing local narration."
+          : audio.failed
+            ? "Narration unavailable."
+            : "Local narration ready.",
       );
     } catch (cause) {
       return error(cause);

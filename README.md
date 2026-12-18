@@ -23,22 +23,41 @@ codex plugin marketplace upgrade codemap-tour
 
 Install the updated plugin through Codex and restart the desktop app to replace an already running backend.
 
-## Making of · 0.3.0
+## Making of · 0.4.0
 
 Ask the Code Tour skill for a PR walkthrough in your language. On nontrivial changes the skill adds an animated introduction. It chooses how to show each problem, writes captions, and connects every sentence to a captured fragment. A click on **Play** starts local narration. **Show code** pauses at the current sentence and opens its exact side and fragment. **Making of** returns to the same point. Use the scene titles and segments to replay individual parts. Existing tours without a movie still open in the reader.
 
 The skill authors the story when Codex prepares the tour. Installing the plugin does not watch GitHub or retroactively generate stories. Ask the skill to add Making of to a saved tour to use its existing sources. See the [authoring guide](plugins/codemap-tour/skills/code-tour/SKILL.md) for all eight visual types and the one-based cue format.
 
-### Local speech
+### Choose a local voice
 
-The MCP process uses a matching installed macOS voice via `/usr/bin/say`, or `/usr/bin/espeak-ng` on Linux. For a custom local voice set the following environment variables in the process that launches Codex. Both paths must be absolute. Substitute the uppercase two-letter language code for PL when using another language.
+Select the voice in the Making of header. Choose a recommended preset or use the model and voice menus. **Preview sentence** plays the current caption once. The setting is remembered per narration language on this computer. Switching a Polish film to Gosia keeps the English preference unchanged.
+
+On supported Macs, Polish starts with **Wilga · Marta** and English with **Wilga · Emma**. Opening the reader, changing preferences and playing with sound muted do not fetch models. The first voiced Play or Preview automatically installs the selected engine. **Download** prepares it in advance. The picker shows model sizes in decimal MB. Allow extra space for the local runtime and libraries.
+
+| Recommended preset for Polish | Model download | Availability |
+| --- | ---: | --- |
+| [Wilga PL + EN · Marta](https://huggingface.co/lion-ai/wilga) | 48 MB | Both languages in one download. Seven Polish and three English voices. |
+| [Reverb-TTS · Standard PL](https://huggingface.co/software-mansion/Reverb-TTS) | 1,115 MB | Apple Silicon. INT8 weights plus the shared audio tokenizer. |
+| [Supertonic 3 · F2](https://huggingface.co/Supertone/supertonic-3) | 401 MB | Ten voices including F2 and F5. |
+| [Piper · Gosia](https://huggingface.co/rhasspy/piper-voices/tree/main/pl/pl_PL/gosia/medium) | 63 MB | English uses a separate 63 MB Lessac download. |
+
+Also available on Apple Silicon with macOS 15+ is [OmniVoice MLX](https://huggingface.co/mlx-community/OmniVoice-bfloat16) with three synthetic profiles and a 2,042 MB package. Reverb and OmniVoice reuse the same 806 MB codec. The packages for Wilga, Supertonic and Piper support Intel and Apple Silicon Macs on macOS 13+. The system option uses installed macOS voices or Linux espeak-ng. Language support in the model picker is currently Polish and English. Other languages retain the system and custom Piper paths.
+
+**Usage terms.** Wilga by lion-ai and Reverb weights by Software Mansion AI Labs use [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Use those models for non-commercial work only. Check each model's terms before use. Model weights are downloaded separately from the MIT-licensed plugin.
+
+### Downloads, storage and privacy
+
+The local MCP server fetches versioned files from Hugging Face, a pinned uv binary and Python runtime from GitHub, and pinned binary wheels from PyPI. It verifies model files and uv with SHA-256 and requires hashes for Python packages. No Python installation or macOS Accessibility permission is required. Models and isolated runtimes stay under `~/.codemap-tour/voices/` (or `CODEMAP_TOUR_DATA_DIR/voices/`). Switching preserves downloaded models. Once a voice is installed, synthesis works offline. To reclaim all voice storage, quit Codex and remove only that voices directory. This also clears voice preferences.
+
+Audio is generated locally from the saved caption text. Requests for model files contain no narration or source. The UI displays download progress and can fall back to timed captions on failure. Select a different voice or retry once connected. The reader preloads one cue and keeps a bounded audio cache in memory.
+
+For a separately configured Piper installation, set absolute paths in the environment launching Codex and choose **Piper · custom**. Replace PL with the matching two-letter language code.
 
 ```sh
 export CODEMAP_TOUR_PIPER=/absolute/path/to/piper
 export CODEMAP_TOUR_VOICE_PL=/absolute/path/to/pl_PL-gosia-medium.onnx
 ```
-
-Install Piper and its model with the accompanying JSON configuration separately if you choose this option. Only the narration text goes to the local synthesizer via standard input. The reader requests one cue at a time with a single lookahead. Audio is cached in memory and temporary files are removed. A missing voice, a failed synthesis or a host without audio support falls back to timed captions. No remote speech service or automatic model download is involved.
 
 ## What the reader does
 

@@ -1,3 +1,5 @@
+import { VoicePicker, progressLabel, speech, voiceName } from "./VoicePicker";
+import type { Choice, Settings, SpeechResult } from "../shared/voices";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
@@ -11,6 +13,7 @@ import {
   RotateCcw,
   Volume2,
   VolumeX,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   cueSource,
@@ -150,6 +153,39 @@ export function MakingOf({
   const [index, setIndex] = useState(0);
   const [running, setRunning] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [settings, setSettings] = useState<Settings>();
+  const [picker, setPicker] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [progress, setProgress] = useState<SpeechResult>();
+  const [failed, setFailed] = useState<SpeechResult>();
+  const choice = settings?.choice;
+  const model = settings?.models.find((m) => m.id === choice?.model);
+  const version = useRef(0);
+  async function preferences(next?: Choice) {
+    const id = ++version.current;
+    const saved = await request<Settings>("/voices", {
+      method: "POST",
+      body: JSON.stringify({ choice: next }),
+    });
+    if (id !== version.current) return;
+    if (!saved.models?.length) return;
+    setSettings(saved);
+    if (next) {
+      setFailed(undefined);
+      setProgress(undefined);
+      setStatus("ready");
+      jump(index);
+    }
+  }
+  useEffect(() => {
+    if (visible) void preferences().catch(() => {});
+  }, [visible, request]);
+  function configure() {
+    setRunning(false);
+    setPreview(false);
+    setPicker(true);
+    void preferences().catch(() => {});
+  }
   const [status, setStatus] = useState<
     "ready" | "loading" | "voice" | "captions"
   >("ready");
@@ -158,7 +194,7 @@ export function MakingOf({
   const strip = useRef<HTMLElement>(null);
   const position = useRef(0);
   const audio = useRef<AudioContext | null>(null);
-  const buffers = useRef(new Map<number, Promise<AudioBuffer | null>>());
+  const buffers = useRef(new Map<string, AudioBuffer>());
   const shot = shots[index];
   const { scene, cue, sceneIndex } = shot;
   const { ref } = cueSource(scenario, cue);
@@ -193,6 +229,7 @@ export function MakingOf({
     if (next === index) setRestart((v) => v + 1);
   }
   function toggle() {
+    setPreview(false);
     if (finished) jump(0);
     if (!running && !muted) prepare();
     setRunning(!running);
@@ -204,30 +241,43 @@ export function MakingOf({
       animation = 0;
     let source: AudioBufferSourceNode | undefined;
     const context = audio.current;
-    function load(n: number) {
+    const abort = new AbortController();
+    async function load(n: number) {
+      if (!context || muted || !shots[n] || failed) return null;
       const cache = buffers.current;
-      if (!context || muted || !shots[n]) return Promise.resolve(null);
-      const cached = cache.get(n);
+      const key = JSON.stringify([n, choice?.model, choice?.voice]);
+      const cached = cache.get(key);
       if (cached) return cached;
       const { sceneIndex, cueIndex } = shots[n];
-      const promise = request<{ wav: string | null }>("/narrate", {
-        method: "POST",
-        body: JSON.stringify({ scene: sceneIndex + 1, cue: cueIndex + 1 }),
-      })
-        .then(async ({ wav }) =>
-          wav
-            ? context.decodeAudioData(
-                Uint8Array.from(atob(wav), (c) => c.charCodeAt(0)).buffer,
-              )
-            : null,
-        )
-        .catch(() => null);
-      if (cache.size >= 4) cache.delete(cache.keys().next().value!);
-      cache.set(n, promise);
-      return promise;
+      try {
+        const result = await speech(
+          request,
+          { scene: sceneIndex + 1, cue: cueIndex + 1, choice },
+          abort.signal,
+          n === index ? setProgress : undefined,
+        );
+        if (cancelled) return null;
+        if (!result.wav) {
+          if (result.failed && n === index) setFailed(result);
+          return null;
+        }
+        const buffer = await context.decodeAudioData(
+          Uint8Array.from(atob(result.wav), (c) => c.charCodeAt(0)).buffer,
+        );
+        if (cache.size >= 4) cache.delete(cache.keys().next().value!);
+        cache.set(key, buffer);
+        if (n === index && !model?.installed)
+          void preferences().catch(() => {});
+        return buffer;
+      } catch {
+        if (!cancelled && n === index)
+          setFailed({ wav: null, failed: "synthesis" });
+        return null;
+      }
     }
     async function start() {
       setStatus("loading");
+      setProgress(undefined);
       const buffer = await load(index);
       if (cancelled) return;
       const voiced = buffer && context && context.state === "running";
@@ -243,7 +293,7 @@ export function MakingOf({
         source.buffer = buffer;
         source.connect(context.destination);
         source.start(0, Math.min(offset, buffer.duration));
-        void load(index + 1);
+        if (!preview) void load(index + 1);
       }
       setStatus(voiced ? "voice" : "captions");
       const tick = () => {
@@ -251,7 +301,11 @@ export function MakingOf({
         position.current = f;
         setFraction(f);
         if (f < 1) animation = requestAnimationFrame(tick);
-        else if (index + 1 < shots.length) jump(index + 1);
+        else if (preview) {
+          setRunning(false);
+          setPreview(false);
+          jump(index);
+        } else if (index + 1 < shots.length) jump(index + 1);
         else setRunning(false);
       };
       tick();
@@ -259,11 +313,24 @@ export function MakingOf({
     void start();
     return () => {
       cancelled = true;
+      abort.abort();
       cancelAnimationFrame(animation);
       source?.stop();
       source?.disconnect();
     };
-  }, [visible, running, muted, index, request, shots, shot, restart]);
+  }, [
+    visible,
+    running,
+    muted,
+    index,
+    request,
+    shots,
+    shot,
+    restart,
+    choice?.model,
+    choice?.voice,
+    preview,
+  ]);
 
   useEffect(() => {
     if (!visible) return;
@@ -297,6 +364,19 @@ export function MakingOf({
           <Clapperboard size={17} />
           Making of
         </strong>
+        {settings && model && choice && (
+          <button
+            className="mv-open"
+            aria-label={pl ? "Wybierz głos" : "Choose voice"}
+            title={model.name + " · " + voiceName(choice.voice, pl)}
+            onClick={configure}
+          >
+            <SlidersHorizontal size={15} />
+            <span>
+              {model.name} · {voiceName(choice.voice, pl)}
+            </span>
+          </button>
+        )}
         <button
           onClick={() => {
             setRunning(false);
@@ -306,6 +386,24 @@ export function MakingOf({
           {pl ? "Czytaj kod" : "Skip to tour"} <ChevronRight size={16} />
         </button>
       </header>
+      {picker && settings && visible && (
+        <VoicePicker
+          settings={settings}
+          language={movie.language}
+          onChoose={preferences}
+          request={request}
+          onClose={() => setPicker(false)}
+          onListen={() => {
+            prepare();
+            jump(index);
+            setMuted(false);
+            setFailed(undefined);
+            setPicker(false);
+            setPreview(true);
+            setRunning(true);
+          }}
+        />
+      )}
       <div className="mo-body">
         <div className="mo-art">
           <small>{movie.title}</small>
@@ -333,6 +431,33 @@ export function MakingOf({
         </button>
       </div>
       <footer>
+        {failed && !muted ? (
+          <div role="status" className="mv-msg">
+            {progressLabel(failed, pl)}
+            <button
+              onClick={() => {
+                prepare();
+                setFailed(undefined);
+                jump(index);
+                setRunning(true);
+              }}
+            >
+              {pl ? "Ponów" : "Retry"}
+            </button>
+          </div>
+        ) : running && progress && status === "loading" ? (
+          <div className="mv-msg" role="status">
+            {progressLabel(progress, pl)}
+          </div>
+        ) : !muted && model?.mb && !model.installed && !running ? (
+          <div className="mv-msg">
+            {model.name} · {model.mb} MB{" "}
+            {pl
+              ? "+ biblioteki przy pierwszym użyciu"
+              : "+ runtime on first use"}
+            {model.nonCommercial ? " · CC BY-NC 4.0" : ""}
+          </div>
+        ) : null}
         <div className="mo-strip">
           {shots.map((s, i) => (
             <button

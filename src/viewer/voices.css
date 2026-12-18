@@ -1,0 +1,202 @@
+.mo .mv-open {
+  border: 1px solid #3b5068;
+  color: var(--blue);
+  font-size: 12px;
+  max-width: 45%;
+  overflow: hidden;
+}
+.mo .mv-open span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mo .mv-open svg {
+  flex-shrink: 0;
+}
+.mo-voices {
+  width: min(430px, 94%);
+  box-sizing: border-box;
+  max-height: 94dvh;
+  padding: 18px;
+  border: 1px solid #39526d;
+  border-radius: 17px;
+  background: #101e2d;
+  color: #eef6ff;
+  font-size: 14px;
+  box-shadow: 0 12px 60px #01060e7d;
+  color-scheme: dark;
+}
+.mo-voices::backdrop {
+  background: #020a14c9;
+}
+.mv-title,
+.mv-actions,
+.mv-picks button,
+.mv-picks small,
+.mv-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mv-title,
+.mo .mv-picks button {
+  justify-content: space-between;
+}
+.mv-title strong {
+  color: var(--gold);
+  font-size: 16px;
+}
+.mo-voices h3 {
+  margin: 16px 0 8px;
+  color: #a6bad2;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.mv-picks {
+  display: grid;
+  gap: 6px;
+}
+.mo .mv-picks button {
+  padding: 9px 11px;
+  background: #17293b;
+  border: 1px solid #31465d;
+  text-align: left;
+  gap: 7px;
+  line-height: 1.35;
+}
+.mv-picks small {
+  color: #a7c8e3;
+  flex: none;
+}
+.mo .mv-picks button[aria-pressed="true"] {
+  border-color: #edb559;
+  background: #423422;
+  color: #ffdc94;
+}
+.mo .mv-picks button:hover {
+  border-color: var(--blue);
+}
+.mv-form {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.mv-form label {
+  flex: 1 1 124px;
+  min-width: 0;
+  font-size: 12px;
+  color: #afc2d7;
+}
+.mv-form label:first-child {
+  flex-grow: 1.4;
+}
+.mv-form select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  font: 13px system-ui;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 1px solid #48627d;
+  border-radius: 8px;
+  color: inherit;
+  background: #182c3f;
+}
+.mo-voices p,
+.mo .mv-msg {
+  font: 12px/1.5 system-ui;
+  color: #b1c2d8;
+  margin: 10px 0;
+}
+.mo-voices .mv-license,
+.mo-voices p[role="status"],
+.mo .mv-msg {
+  color: #ffcb78;
+}
+.mv-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.mo .mv-actions button {
+  background: #253851;
+  min-height: 40px;
+  padding: 6px 12px;
+}
+.mo .mv-actions button:last-child {
+  background: var(--gold);
+  color: #152136;
+  font-weight: 600;
+}
+.mo .mv-msg {
+  padding: 0 8px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+}
+.mo .mv-msg button {
+  text-decoration: underline;
+  color: inherit;
+  padding: 0 4px;
+  min-height: 28px;
+}
+@container (max-width:470px) {
+  .mo header {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .mo header button {
+    gap: 4px;
+    font-size: 12px;
+    padding: 5px;
+  }
+  .mo header strong {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .mo .mv-open {
+    max-width: 35%;
+  }
+  .mo header button:last-child svg {
+    display: none;
+  }
+}
+@container (max-width:405px) {
+  .mv-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .mv-form label,
+  .mv-form label:first-child {
+    flex: auto;
+  }
+  .mo-voices {
+    padding: 12px;
+  }
+  .mo-voices h3 {
+    margin-top: 10px;
+  }
+  .mo .mv-picks button {
+    font-size: 12px;
+  }
+}
+@container (max-width:405px) {
+  .mo .mv-actions {
+    margin-top: 10px;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .mo .mv-actions button {
+    font-size: 12px;
+    padding: 4px 7px;
+    gap: 5px;
+  }
+  .mv-title button {
+    min-height: 30px;
+  }
+  .mo-voices p {
+    margin-block: 8px;
+  }
+}
