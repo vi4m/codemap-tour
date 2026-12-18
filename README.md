@@ -23,9 +23,26 @@ codex plugin marketplace upgrade codemap-tour
 
 Install the updated plugin through Codex and restart the desktop app to replace an already running backend.
 
+## Making of · 0.3.0
+
+Ask the Code Tour skill for a PR walkthrough in your language. On nontrivial changes the skill adds an animated introduction. It chooses how to show each problem, writes captions, and connects every sentence to a captured fragment. A click on **Play** starts local narration. **Show code** pauses at the current sentence and opens its exact side and fragment. **Making of** returns to the same point. Use the scene titles and segments to replay individual parts. Existing tours without a movie still open in the reader.
+
+The skill authors the story when Codex prepares the tour. Installing the plugin does not watch GitHub or retroactively generate stories. Ask the skill to add Making of to a saved tour to use its existing sources. See the [authoring guide](plugins/codemap-tour/skills/code-tour/SKILL.md) for all eight visual types and the one-based cue format.
+
+### Local speech
+
+The MCP process uses a matching installed macOS voice via `/usr/bin/say`, or `/usr/bin/espeak-ng` on Linux. For a custom local voice set the following environment variables in the process that launches Codex. Both paths must be absolute. Substitute the uppercase two-letter language code for PL when using another language.
+
+```sh
+export CODEMAP_TOUR_PIPER=/absolute/path/to/piper
+export CODEMAP_TOUR_VOICE_PL=/absolute/path/to/pl_PL-gosia-medium.onnx
+```
+
+Install Piper and its model with the accompanying JSON configuration separately if you choose this option. Only the narration text goes to the local synthesizer via standard input. The reader requests one cue at a time with a single lookahead. Audio is cached in memory and temporary files are removed. A missing voice, a failed synthesis or a host without audio support falls back to timed captions. No remote speech service or automatic model download is involved.
+
 ## What the reader does
 
-- Starts with **a change map** (directories, new/changed files, and their role in the existing system) and **a concept glossary** (new classes/structs, responsibilities, collaborations, and captured definitions). Both are chapters in the player; opening a source reference previews code with a return button.
+- Includes **a change map** (directories, new/changed files, and their role in the existing system) and **a concept glossary** (new classes/structs, responsibilities, collaborations, and captured definitions). Both are chapters in the player; opening a source reference previews code with a return button.
 - Organizes a tour into logical chapters that can connect several files. Switch files or source fragments without leaving the chapter.
 - Captures exact Git revisions or working-tree snapshots. Before/after and diffs use those captured files.
 - Shows directory breadcrumbs and overall task context when you hover or click the title.
@@ -35,7 +52,7 @@ Install the updated plugin through Codex and restart the desktop app to replace 
 - Offers three editable question templates, starting with **Explain me this more**.
 - Offers **Happy Path**: explicitly authored essential fragments in the normal execution path stay emphasized while other lines are dimmed, blurred, or hidden with gap indicators. Chapter highlights and comments do not automatically make a line essential. The effect starts off and has an explicit on/off control.
 
-Play advances chapters every 12 seconds. It does **not** start, stop, or synchronize Codex Voice. Narration remains part of your existing Codex conversation.
+The code player advances chapters every 12 seconds. The film uses the duration of each local recording. Both are independent of Codex Voice.
 
 Tours are saved separately for each conversation under `~/.codemap-tour/threads/`; the standalone sidebar can show the last prepared tour. Source capture is text-only and bounded; symbolic links and sensitive file names are excluded. Captured source and annotations are local, and are not included in this repository.
 
@@ -51,7 +68,7 @@ The bundled [Code Tour skill](plugins/codemap-tour/skills/code-tour/SKILL.md) ex
 | `tour_source`, `tour_diff` | Read captured source and compare versions.                                                                                       |
 | `tour_select`              | Change chapter and side.                                                                                                         |
 | `tour_annotate`            | Replace line comments for one chapter side.                                                                                      |
-| `tour_describe`            | Update explanations, task context, or Happy Path ranges without recapturing code.                                                |
+| `tour_describe`            | Update Making of, explanations, task context, or Happy Path ranges without recapturing code.                                                |
 
 A chapter can cite `after: [{path, revision, startLine, endLine}, ...]` and the corresponding `before` array. Its essential fragments use `happyPath: [{side, path, startLine, endLine}, ...]`. Include a file `path` for comments in multi-file chapters.
 

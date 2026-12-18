@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "codemap-tour",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "A focused code reader and player for guided tours in Codex.",
   "author": {
     "name": "Marcin Kliks"
@@ -14,7 +14,7 @@
       "interface": {
         "displayName": "CodeMap Tour",
         "shortDescription": "Read a guided code tour in a Codex tab.",
-        "longDescription": "A focused, source-cited code reader for short guided tours, with highlights, optional diffs, notes and player controls.",
+        "longDescription": "Watch a locally narrated Making of, then jump to the captured source, highlighted lines, diffs and guide notes.",
         "developerName": "Marcin Kliks",
         "category": "Productivity",
         "capabilities": ["Interactive", "Read"],
@@ -22,7 +22,7 @@
         "logo": "./assets/logo.svg",
         "defaultPrompt": [
           "Open a guided code tour beside this conversation.",
-          "Show me the important parts of these changes, one step at a time."
+          "Show me the Making of for this PR and walk me through the important code."
         ]
       }
     }

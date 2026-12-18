@@ -26,6 +26,7 @@ try {
   const tools = await client.listTools();
   for (const name of [
     "tour_publish",
+    "tour_narrate",
     "tour_open",
     "tour_source",
     "tour_annotate",
@@ -36,6 +37,7 @@ try {
   const uri = tools.tools.find((tool) => tool.name === "tour_open")._meta.ui
     .resourceUri;
   const html = (await client.readResource({ uri })).contents[0].text;
+  assert.ok(html.includes("Making of"));
   assert.ok(html.includes("Happy Path"));
   assert.ok(html.includes("Move guide note"));
   assert.ok(html.includes("Concept glossary"));

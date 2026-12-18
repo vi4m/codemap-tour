@@ -220,6 +220,10 @@ test("the bundled MCP server advertises a native thread tab and serves a complet
   );
   t.after(() => client.close());
   const tools = await client.listTools();
+  const audio = tools.tools.find((tool) => tool.name === "tour_narrate")!;
+  assert.deepEqual((audio._meta?.ui as { visibility: string[] }).visibility, [
+    "app",
+  ]);
   const panel = tools.tools.find((item) => item.name === "tour_panel")!;
   assert.deepEqual(panel._meta?.["openai/ui"], {
     entrypoints: [{ type: "global" }],
@@ -251,7 +255,7 @@ test("the bundled MCP server advertises a native thread tab and serves a complet
   }
   assert.deepEqual(panel.inputSchema.properties, {});
   assert.ok(
-    config.mcpServers["codemap-tour"].args[0].endsWith("/0.2.1/server.mjs"),
+    config.mcpServers["codemap-tour"].args[0].endsWith("/0.3.0/server.mjs"),
   );
   const resource = await client.readResource({
     uri: (reader._meta?.ui as { resourceUri: string }).resourceUri,
@@ -358,6 +362,48 @@ test("the bundled MCP server advertises a native thread tab and serves a complet
     (described.structuredContent as { tour: TourView }).tour.scenario.after[0]
       .explanation,
     "A longer explanation.",
+  );
+  const voiceCall = {
+    name: "tour_narrate",
+    arguments: { tourId: tour.review.id, scene: 1, cue: 1 },
+  };
+  assert.equal((await call(voiceCall)).isError, true);
+  const added = await call({
+    name: "tour_describe",
+    arguments: {
+      tourId: tour.review.id,
+      makingOf: {
+        language: "pl",
+        title: "Zmiana",
+        scenes: [
+          {
+            title: "Dwie wersje",
+            visual: "compare",
+            items: ["1", "2"],
+            cues: [
+              { focus: 1, text: "Przed zmianą.", side: "before", stop: 1 },
+            ],
+          },
+        ],
+      },
+    },
+  });
+  assert.equal(added.isError, undefined);
+  assert.equal((await call(voiceCall, "another-thread")).isError, true);
+  assert.equal(
+    (
+      await call({
+        ...voiceCall,
+        arguments: { ...voiceCall.arguments, text: "not allowed" },
+      })
+    ).isError,
+    true,
+  );
+  const voiceResponse = await call(voiceCall);
+  assert.equal(voiceResponse.isError, undefined);
+  const wav = (voiceResponse.structuredContent as { wav: string | null }).wav;
+  assert.ok(
+    wav === null || (typeof wav === "string" && wav.startsWith("UklGR")),
   );
   const refusedDescription = await call(
     { name: "tour_describe", arguments: { tourId: tour.review.id, steps: [] } },
@@ -764,4 +810,88 @@ test("introductions capture their own definitions and extend an existing tour wi
       }),
     /cited file/,
   );
+});
+
+test("Making of validates cue sources and scene geometry before changing the saved tour", async (t) => {
+  const f = await fixture();
+  t.after(f.dispose);
+  await f.write("worker.ts", "one\ntwo\n");
+  const session = new TourSession(f.root + "/movie.json", "movie");
+  const cue = {
+    text: "Z drugiego wiersza.",
+    stop: 1,
+    fragment: 2,
+    focus: 2,
+    selected: [1],
+  };
+  const scene = {
+    visual: "selection",
+    title: "Wybrany wiersz",
+    items: ["A", "B"],
+    cues: [cue],
+  };
+  const makingOf = { title: "Dwa wiersze", language: "pl", scenes: [scene] };
+  const draft = {
+    repository: f.repo,
+    title: "Tour",
+    makingOf,
+    stops: [
+      {
+        label: "Step",
+        detail: "Change",
+        after: [1, 2].map((n) => ({
+          path: "worker.ts",
+          startLine: n,
+          endLine: n,
+        })),
+      },
+    ],
+  };
+  const published = await session.publish(draft);
+  const restored = new TourSession(f.root + "/movie.json", "movie").current()!;
+  assert.deepEqual(restored.scenario.makingOf, published.scenario.makingOf);
+  assert.equal(restored.scenario.makingOf?.scenes[0].cues[0].side, "after");
+  for (const delta of [
+    { stop: 2 },
+    { fragment: 3 },
+    { side: "before" },
+    { focus: 3 },
+    { selected: [3] },
+    { text: " " },
+    { text: "x".repeat(241) },
+    { script: "not allowed" },
+  ]) {
+    await assert.rejects(
+      session.publish({
+        ...draft,
+        makingOf: {
+          ...makingOf,
+          scenes: [{ ...scene, cues: [{ ...cue, ...delta }] }],
+        },
+      }),
+    );
+  }
+  for (const delta of [
+    { language: "-f" },
+    { scenes: [] },
+    { scenes: [{ ...scene, visual: "arbitrary" }] },
+    { scenes: [{ ...scene, visual: "compare", items: ["x"] }] },
+  ]) {
+    await assert.rejects(
+      session.publish({ ...draft, makingOf: { ...makingOf, ...delta } }),
+    );
+  }
+  assert.throws(
+    () =>
+      session.describe(published.review.id, {
+        makingOf: {
+          ...makingOf,
+          scenes: [
+            { ...scene, visual: "selection", cues: [{ ...cue, fragment: 6 }] },
+          ],
+        },
+      }),
+    /fragment/,
+  );
+  assert.deepEqual(session.current(), published);
 });

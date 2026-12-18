@@ -52,6 +52,39 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
       arguments: {
         repository: f.repo,
         title: "A code tour",
+        makingOf: {
+          title: "A new value",
+          language: "en",
+          scenes: [
+            {
+              title: "Pick the worker",
+              visual: "selection",
+              items: ["Input", "Worker"],
+              cues: [
+                {
+                  text: "The first row is selected, but the operation applies to the second row.",
+                  stop: 2,
+                  fragment: 2,
+                  focus: 2,
+                  selected: [1],
+                },
+                {
+                  text: "Now check the first value.",
+                  stop: 1,
+                  side: "before",
+                  focus: 1,
+                  selected: [1],
+                },
+              ],
+            },
+            {
+              title: "Look at the return",
+              visual: "code",
+              items: ["Result"],
+              cues: [{ text: "The result changes.", focus: 1, stop: 1 }],
+            },
+          ],
+        },
         taskContext: {
           goal: "Explain the changed return value.",
           changes: ["One becomes two."],
@@ -183,8 +216,16 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
       write: false,
     });
     let routedThread = "browser-test-thread";
+    let speechCalls = 0;
     await page.route("**/tour-test-mcp", async (route) => {
       const params = route.request().postDataJSON();
+      if (params.name === "tour_narrate") {
+        speechCalls++;
+        await route.fulfill({
+          json: { content: [], structuredContent: { wav: null } },
+        });
+        return;
+      }
       if (routedThread === "legacy-backend") {
         const result = await client.callTool({
           ...params,
@@ -227,6 +268,29 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     await expect(
       reader.getByRole("region", { name: "Code tour" }),
     ).toBeVisible();
+    const film = reader.getByRole("region", { name: "Making of" });
+    await expect(film).toBeVisible();
+    await expect(film.locator(".current")).toHaveText(/Worker/);
+    await expect(film.locator(".selected")).toHaveText("Input");
+    expect(speechCalls).toBe(0);
+    await film.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(film).toHaveAttribute("data-audio", "captions");
+    await film.getByRole("button", { name: /Show code/ }).click();
+    await expect(
+      reader.locator(".cm-tour-focus").filter({ hasText: "return 3" }),
+    ).toBeVisible();
+    await reader.getByRole("button", { name: "Making of" }).click();
+    await expect(film).toHaveAttribute("data-playing", "true");
+    await film.getByRole("button", { name: "Pause" }).click();
+    await film.getByRole("button", { name: "Next", exact: true }).click();
+    await film.getByRole("button", { name: /Show code/ }).click();
+    await expect(
+      reader.locator(".cm-tour-focus").filter({ hasText: "return 1" }),
+    ).toBeVisible();
+    await reader.getByRole("button", { name: "Making of" }).click();
+    await film.getByRole("button", { name: /02 · Look/ }).click();
+    await expect(film.locator("pre")).toContainText("return 2");
+    await film.getByRole("button", { name: "Skip to tour" }).click();
     await expect(
       reader.getByLabel("Change map", { exact: true }),
     ).toBeVisible();

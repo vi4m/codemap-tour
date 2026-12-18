@@ -1,3 +1,4 @@
+import { makingOfSchema } from "./making-of";
 import { z } from "zod";
 
 export const SCHEMA_VERSION = 2 as const;
@@ -224,6 +225,7 @@ export const scenarioSchema = z
     title: z.string().min(1).max(200),
     summary: text,
     taskContext: taskContextSchema.optional(),
+    makingOf: makingOfSchema.optional(),
     participants: z
       .array(
         z

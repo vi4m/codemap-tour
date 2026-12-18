@@ -1,6 +1,6 @@
 ---
 name: code-tour
-description: Guide the user through repository code or changes, one highlighted fragment at a time, in the Code Tour panel beside the current Codex conversation.
+description: Create a Making of with locally narrated animations and guide the user through a pull request, repository code or changes in the Code Tour panel beside the current Codex conversation.
 ---
 
 # Code Tour
@@ -15,7 +15,50 @@ Before answering about the selected code, read `tour_state`, then `tour_source` 
 
 Tours are saved separately for each conversation using the conversation ID supplied by Codex. If `tour_state` returns no tour, prepare one for the current task; do not resume the sidebar's last tour or a tour from another conversation. The reader offers a Prepare tour button for this case. Captured source and selection survive restarting Codex. The application-sidebar reader shows the most recently prepared tour separately.
 
-The Play control advances steps on a timer. It does not start, pause or synchronize Codex Voice. Do not claim otherwise, and do not use a separate voice service or API key.
+## Automatic Making of
+
+Include `makingOf` in `tour_publish` for every new PR or implementation tour with a behavior, trade-off, interaction, or failure mode worth explaining. Do this without a separate prompt for a movie, voice or visual style. Skip it for purely mechanical or trivial edits, or when the user asks for code only. An explicit Making of request always takes precedence. Keep the usual introduction and code stops. If the running tool schema lacks `makingOf`, explain that the backend needs upgrading and restarting.
+
+1. Inspect the base/head diff, relevant callers and tests. Use the actual PR revisions, not unrelated checkout changes. Use available task discussion, review notes and observed failures as evidence. Never invent failed attempts, author intent, elapsed times or test results. Label illustrative data in the narration, keep it synthetic, and leave credentials and personal information out.
+2. Start from the user's problem. Show one example, the constraint, how the change works, then how a developer can check it. Group scenes by question, not file. Typically use 2–5 scenes, each with 2–4 short spoken cues. Let each cue change something visible. Avoid narrating filenames, markup or code aloud. Use the user's language throughout, with a matching language code.
+3. Choose `visual` from the explanation needed at this moment. Do not select by framework, file count, or PR number. Prefer a concrete interaction to an architectural diagram when it fully explains the change.
+
+| Question | Visual | How to stage it |
+| --- | --- | --- |
+| Which row is the target and what stays selected? | selection | Keep selected rows checked, move focus to the clicked row. |
+| Which records match? | filter | Start with all indexes selected. Keep matching indexes selected and focus a survivor. |
+| Where does a value go? | flow | Name the participating stages, advance focus along the route. |
+| Which transitions are allowed? | states | Use lifecycle states, move to the next valid state or return to an earlier one. |
+| What happens over time? | timeline | Label events or supported retry windows. Use actual measured times only when available. |
+| What observable result changed? | compare | Exactly two items, label before and after explicitly. Cite the correct side for each. |
+| How can we tell it works? | checks | One assertion per item, in order. Cite the relevant test. Describe the expectation unless execution was observed. |
+| Which expression explains the result? | code | Label the idea. Point each cue at a short captured fragment of 1–6 lines for inline preview. |
+
+Supply `{title, language, scenes: [{title, visual, items, cues}]}`. Language uses a two-letter code such as `pl` or `en-US`. Use 1–10 scenes, 1–6 short item labels (64 characters each) and 1–6 cues per scene. A cue is `{text, focus, stop, side?, fragment?, selected?}`. Text is one natural utterance of at most 240 characters. All indexes start at **1**. Focus indexes the scene items. Only selection and filter scenes take `selected`, an array of item indexes. Stop indexes the original code stops, excluding both introductions. Side defaults to after. Fragment indexes the citations on that side and defaults to 1. Cite an existing fragment on every cue, even in the opening. Use the exact same indexes when updating a tour.
+
+Example for a tour whose first stop has two after citations:
+
+```json
+{
+  "title": "Which record is exported?",
+  "language": "en",
+  "scenes": [{
+    "title": "Keep the first row checked",
+    "visual": "selection",
+    "items": ["Order A", "Order B"],
+    "cues": [
+      {"text": "Imagine you have selected the first order.", "focus": 1, "selected": [1], "stop": 1},
+      {"text": "Exporting the second order leaves the first one checked.", "focus": 2, "selected": [1], "stop": 1, "fragment": 2}
+    ]
+  }]
+}
+```
+
+Check `tour_state.tour.scenario.makingOf` after publication. If the user asks to add or revise a film on an existing tour, inspect the captured evidence with `tour_source` and use `tour_describe` with `tourId` and a complete replacement `makingOf`. Preserve the other tour content. A request to reopen or resume alone does not regenerate the movie.
+
+The movie plays local speech on demand, with timed captions when no local voice is available. The reader handles synthesis and synchronization. Never send narration to a remote service, request credentials, or call the app-only voice tool yourself. The separate code player advances chapters on a timer. Neither player controls Codex Voice.
+
+## Code chapters
 
 In a typical implementation tour, add 1–3 line comments per stop that introduces non-obvious behavior; skip comments only when the code is trivial. Add concise line comments where an individual expression or non-obvious decision needs more explanation than the stop's overview. In `tour_publish`, each stop accepts `comments: [{side: "after", startLine: 42, endLine: 43, text: "Explanation in the user language"}]` (endLine optional). Use exact captured line numbers, and comments only on a side with cited source. Keep comments selective. For an existing tour, use `tour_annotate` with tourId, stepId and the replacement comments list; this preserves its captured source and other steps. Read existing comments from `tour_state` first to preserve those still useful.
 

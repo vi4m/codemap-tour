@@ -12,7 +12,7 @@ import type { TourView } from "./server/snapshots";
 import "./widget.css";
 
 const app = new App(
-  { name: "Code Tour", version: "0.2.1" },
+  { name: "Code Tour", version: "0.3.0" },
   { availableDisplayModes: ["inline", "fullscreen"] },
   { autoResize: false },
 );
@@ -199,11 +199,14 @@ function Reader() {
       if (!current || !options?.body || typeof options.body !== "string")
         throw new Error("No active tour.");
       const payload = JSON.parse(options.body) as Record<string, unknown>;
-      const name = url.endsWith("/source")
-        ? "tour_source"
-        : url.endsWith("/diff")
-          ? "tour_diff"
-          : "";
+      const name =
+        url === "/narrate"
+          ? "tour_narrate"
+          : url.endsWith("/source")
+            ? "tour_source"
+            : url.endsWith("/diff")
+              ? "tour_diff"
+              : "";
       if (!name) throw new Error("Unsupported tour request.");
       const response = await call<T>(name, {
         tourId: current.review.id,

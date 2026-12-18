@@ -1,3 +1,4 @@
+import { makingOfSchema, validateMovie } from "../shared/making-of";
 import { createHash, randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import {
@@ -203,6 +204,7 @@ export const tourInputSchema = z
     repository: z.string().min(1).max(4096),
     title: z.string().min(1).max(200),
     taskContext: taskContextSchema.optional(),
+    makingOf: makingOfSchema.optional(),
     introduction: introductionInputSchema.optional(),
     stops: z.array(stopSchema).min(1).max(30),
   })
@@ -210,6 +212,7 @@ export const tourInputSchema = z
 export const tourNotesSchema = z
   .object({
     taskContext: taskContextSchema.optional(),
+    makingOf: makingOfSchema.optional(),
     steps: z
       .array(
         z
@@ -474,6 +477,7 @@ export class TourSession {
         lines: value.content.split("\n"),
       });
     }
+    validateMovie(stored.view.scenario, stored.view.scenario.makingOf);
     this.captures = captures;
     this.view = stored.view;
     this.counter = Math.max(this.counter, stored.view.version);
@@ -695,6 +699,7 @@ export class TourSession {
       title: input.title,
       summary: "",
       taskContext: input.taskContext,
+      makingOf: input.makingOf,
       participants: [
         { id: "code", label: "Code" },
         { id: "reader", label: "Reader" },
@@ -704,6 +709,7 @@ export class TourSession {
       questions: [],
       provenance: "inferred",
     };
+    validateMovie(scenario, input.makingOf);
     this.captures = captures;
     this.view = {
       review: { id: randomUUID(), files },
@@ -813,6 +819,7 @@ export class TourSession {
   describe(tourId: string, notes: z.input<typeof tourNotesSchema>) {
     const view = this.require(tourId);
     const input = tourNotesSchema.parse(notes);
+    validateMovie(view.scenario, input.makingOf);
     const steps = [...view.scenario.before, ...view.scenario.after];
     for (const note of input.steps)
       if (!steps.some((step) => step.id === note.stepId))
@@ -834,6 +841,7 @@ export class TourSession {
       if (note.detail !== undefined) step.detail = note.detail;
       if (note.explanation !== undefined) step.explanation = note.explanation;
     }
+    if (input.makingOf) view.scenario.makingOf = input.makingOf;
     if (input.taskContext) view.scenario.taskContext = input.taskContext;
     view.version = ++this.counter;
     this.persist();

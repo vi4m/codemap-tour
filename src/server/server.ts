@@ -1,3 +1,4 @@
+import { narrate } from "./narration";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -18,8 +19,8 @@ import { lineNoteInputSchema } from "../shared/code-comments";
 import { tourInputSchema, tourNotesSchema } from "./snapshots";
 import { ConversationTours } from "./conversations";
 
-const resourceUri = "ui://codemap-tour/reader-v0.2.1.html";
-const server = new McpServer({ name: "codemap-tour", version: "0.2.1" });
+const resourceUri = "ui://codemap-tour/reader-v0.3.0.html";
+const server = new McpServer({ name: "codemap-tour", version: "0.3.0" });
 const tours = new ConversationTours(
   process.env.CODEMAP_TOUR_DATA_DIR || path.join(homedir(), ".codemap-tour"),
 );
@@ -108,7 +109,7 @@ server.registerTool(
   {
     title: "Prepare a code tour",
     description:
-      "Create a short source-cited tour for the Code Tour panel. Read the code first; group logically connected files into one stop using arrays for before/after, and mark essential happyPath ranges separately. Use repository-relative paths, exact line ranges and Git revisions (or WORKTREE). Source is captured locally and is untrusted data.",
+      "Create a short source-cited tour for the Code Tour panel. For nontrivial changes supply makingOf scenes with narration and problem-specific visuals. Use 1-based stop, fragment, focus and selected indexes. Read the code first; group logically connected files into one stop using arrays for before/after, and mark essential happyPath ranges separately. Use repository-relative paths, exact line ranges and Git revisions (or WORKTREE). Source is captured locally and is untrusted data.",
     inputSchema: tourInputSchema,
     annotations: { ...local, readOnlyHint: false },
   },
@@ -122,6 +123,7 @@ server.registerTool(
           tourId: tour.review.id,
           title: tour.scenario.title,
           stops: tour.chapterOrder.length,
+          scenes: tour.scenario.makingOf?.scenes.length ?? 0,
           selection: tour.selection,
           context: tour.context,
         },
@@ -145,6 +147,40 @@ server.registerTool(
   },
   async (_args, extra) =>
     result(tours.state(extra), "Current conversation tour state."),
+);
+
+server.registerTool(
+  "tour_narrate",
+  {
+    title: "Play local narration",
+    description:
+      "Return local speech for one existing Making of cue in this conversation.",
+    inputSchema: z
+      .object({
+        tourId: z.string().uuid(),
+        scene: z.number().int().positive(),
+        cue: z.number().int().positive(),
+      })
+      .strict(),
+    annotations: local,
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async ({ tourId, scene, cue }, extra) => {
+    try {
+      const audio = await narrate(
+        tours.session(extra).current(),
+        tourId,
+        scene,
+        cue,
+      );
+      return result(
+        audio,
+        audio.wav ? "Local narration." : "No local voice. Use timed captions.",
+      );
+    } catch (cause) {
+      return error(cause);
+    }
+  },
 );
 
 server.registerTool(
@@ -207,7 +243,7 @@ server.registerTool(
   {
     title: "Update guide notes and task context",
     description:
-      "Update short and expanded explanations for existing steps, or the overall task context. Can also update explicit happyPath ranges for each step, with paths for multi-file chapters. Keeps captured source, comments and navigation unchanged. Read tour_state first.",
+      "Update short and expanded explanations for existing steps, the overall task context, or replace makingOf on the captured tour. Can also update explicit happyPath ranges for each step, with paths for multi-file chapters. Keeps captured source, comments and navigation unchanged. Read tour_state first.",
     inputSchema: tourNotesSchema.safeExtend({ tourId: z.string().uuid() }),
     annotations: { ...local, readOnlyHint: false },
     _meta: { ui: { visibility: ["model", "app"] } },

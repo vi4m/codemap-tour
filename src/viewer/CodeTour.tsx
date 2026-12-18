@@ -1,3 +1,5 @@
+import { MakingOf } from "./MakingOf";
+import { cueSource, type Cue } from "../shared/making-of";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
@@ -134,6 +136,12 @@ export function CodeTour({
   const [mode, setMode] = useState<Side | "diff">(
     selection.side ?? (chapter?.after ? "after" : "before"),
   );
+  const movie = scenario.makingOf;
+  const [movieOpen, setMovieOpen] = useState(
+    !!movie &&
+      selection.stepId === chapters[0]?.[selection.side ?? "after"]?.id,
+  );
+  const pendingFragment = useRef<number>(0);
   const [referenceIndex, setReferenceIndex] = useState(0);
   const [introductionPreview, setIntroductionPreview] = useState<
     (IntroductionPreview & { stepId: string }) | null
@@ -274,7 +282,8 @@ export function CodeTour({
     const key = `${selection.side ?? "after"}:${selection.stepId ?? ""}`;
     if (requestedSelection.current !== key) setPlaying(false);
     requestedSelection.current = undefined;
-    setReferenceIndex(0);
+    setReferenceIndex(pendingFragment.current);
+    pendingFragment.current = 0;
     setPageStart(undefined);
     setMode(selection.side ?? (chapter?.after ? "after" : "before"));
   }, [chapter?.key, selection.side, selection.stepId]);
@@ -406,6 +415,10 @@ export function CodeTour({
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (movieOpen) {
+        if (event.key === "Escape") setMovieOpen(false);
+        return;
+      }
       const target = event.target as HTMLElement;
       if (
         target.closest(
@@ -429,8 +442,26 @@ export function CodeTour({
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [index, onClose, selectChapter, preview]);
+  }, [index, onClose, selectChapter, preview, movieOpen]);
 
+  function inspect(cue: Cue) {
+    const target = cueSource(scenario, cue).step;
+    const fragment = cue.fragment - 1;
+    pendingFragment.current = target.id === selection.stepId ? 0 : fragment;
+    setReferenceIndex(fragment);
+    setIntroductionPreview(null);
+    setPageStart(undefined);
+    setMode(cue.side);
+    setFocusMode("off");
+    setMovieOpen(false);
+    onSelect({
+      view: "flow",
+      storyId: scenario.storyId,
+      scenarioId: scenario.id,
+      stepId: target.id,
+      side: cue.side,
+    });
+  }
   function chooseSide(side: Side) {
     const target = chapter?.[side];
     if (!target) return;
@@ -460,7 +491,36 @@ export function CodeTour({
 
   return (
     <div className="code-tour" role="region" aria-label="Code tour">
+      {movie && (
+        <MakingOf
+          key={JSON.stringify(movie)}
+          movie={movie}
+          scenario={scenario}
+          visible={movieOpen}
+          request={request}
+          inspect={inspect}
+          exit={() => {
+            setMovieOpen(false);
+            selectChapter(0);
+          }}
+        />
+      )}
       <header className="tour-header">
+        {movie && (
+          <button
+            className="mo-back"
+            onClick={() => {
+              setPlaying(false);
+              setMovieOpen(true);
+              setContextPinned(false);
+              setChaptersOpen(false);
+              setHelpOpen(false);
+            }}
+          >
+            <Play size={14} />
+            Making of
+          </button>
+        )}
         {!embedded && (
           <>
             <button
