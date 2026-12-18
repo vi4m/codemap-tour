@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Scenario } from "./model";
+import type { Scenario, ScenarioStep, SourceRef } from "./model";
 
 // All author-facing indexes are one-based. Stops never include introduction pages.
 const index = z.number().int().positive();
@@ -10,9 +10,30 @@ const cueSchema = z
     side: z.enum(["before", "after"]).default("after"),
     fragment: index.max(8).default(1),
     focus: index.max(6),
+    highlight: z
+      .object({ startLine: index, endLine: index.optional() })
+      .strict()
+      .describe(
+        "Code scenes only. Highlight 1–3 absolute lines inside this cue's cited fragment. Defaults to its first Happy Path line.",
+      )
+      .optional(),
     selected: z.array(index.max(6)).max(6).optional(),
   })
   .strict();
+const canvasSchema = z
+  .object({
+    links: z
+      .array(z.object({ from: index.max(6), to: index.max(6) }).strict())
+      .min(1)
+      .max(12)
+      .optional(),
+    weights: z.array(z.number().positive().max(1e9)).min(1).max(6).optional(),
+  })
+  .strict()
+  .describe(
+    "For canvas only. Use directed links between 1-based items for a diagram, or one positive weight per item for a proportional strip. Defaults to a chain.",
+  );
+
 const sceneSchema = z
   .object({
     title: z.string().trim().min(1).max(90),
@@ -25,7 +46,9 @@ const sceneSchema = z
       "compare",
       "checks",
       "code",
+      "canvas",
     ]),
+    canvas: canvasSchema.optional(),
     items: z.array(z.string().trim().min(1).max(64)).min(1).max(6),
     cues: z.array(cueSchema).min(1).max(6),
   })
@@ -35,11 +58,34 @@ const sceneSchema = z
       ctx.addIssue({ code: "custom", message });
     if (scene.visual === "compare" && scene.items.length !== 2)
       error("A comparison needs exactly two items.");
+    if (scene.canvas && scene.visual !== "canvas")
+      error("Only canvas scenes take canvas settings.");
+    const { links, weights } = scene.canvas ?? {};
+    if (links && weights) error("Choose either links or weights for canvas.");
+    if (weights && weights.length !== scene.items.length)
+      error("Give every canvas item one weight.");
+    if (links) {
+      const pairs = new Set<string>();
+      for (const { from, to } of links) {
+        if (from >= to || to > scene.items.length)
+          error("Canvas links must go from an earlier item to a later item.");
+        const pair = from + ":" + to;
+        if (pairs.has(pair)) error("Duplicate canvas link.");
+        pairs.add(pair);
+      }
+    }
     for (const cue of scene.cues) {
       if (
         [cue.focus, ...(cue.selected ?? [])].some((n) => n > scene.items.length)
       )
         error("Focus and selection must refer to existing items (1-based).");
+      if (cue.highlight) {
+        const { startLine, endLine = startLine } = cue.highlight;
+        if (scene.visual !== "code")
+          error("Only code scenes take a highlight.");
+        if (endLine < startLine || endLine - startLine > 2)
+          error("Highlight one to three consecutive lines.");
+      }
       if (cue.selected && !["selection", "filter"].includes(scene.visual))
         error("Only selection and filter scenes take selected indexes.");
     }
@@ -74,5 +120,44 @@ export function cueSource(scenario: Scenario, cue: Cue) {
 }
 export function validateMovie(scenario: Scenario, movie?: Movie) {
   for (const scene of movie?.scenes ?? [])
-    for (const cue of scene.cues) cueSource(scenario, cue);
+    for (const cue of scene.cues) {
+      const { ref } = cueSource(scenario, cue);
+      const mark = cue.highlight;
+      if (
+        mark &&
+        (mark.startLine < ref.startLine ||
+          (mark.endLine ?? mark.startLine) > ref.endLine)
+      )
+        throw new Error(
+          "Making of highlight outside the cited fragment at stop " +
+            cue.stop +
+            ".",
+        );
+    }
+}
+
+// Keep the original citation for Show code. Only the film takes a centered slice.
+export function codeFrame(step: ScenarioStep, ref: SourceRef, cue: Cue) {
+  const essential = step.happyPath?.find(
+    (range) =>
+      range.path === ref.path &&
+      range.blob === ref.blob &&
+      range.startLine >= ref.startLine &&
+      range.startLine <= ref.endLine,
+  );
+  const first = cue.highlight?.startLine ?? essential?.startLine;
+  const last = cue.highlight?.endLine ?? first;
+  const startLine = Math.max(
+    ref.startLine,
+    Math.min(ref.endLine - 5, (first ?? ref.startLine) - 2),
+  );
+  return {
+    source: {
+      ...ref,
+      startLine,
+      endLine: Math.min(startLine + 5, ref.endLine),
+    },
+    first,
+    last,
+  };
 }

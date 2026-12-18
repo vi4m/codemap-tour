@@ -23,11 +23,29 @@ codex plugin marketplace upgrade codemap-tour
 
 Install the updated plugin through Codex and restart the desktop app to replace an already running backend.
 
-## Making of · 0.4.0
+## Making of · 0.7.2
 
 Ask the Code Tour skill for a PR walkthrough in your language. On nontrivial changes the skill adds an animated introduction. It chooses how to show each problem, writes captions, and connects every sentence to a captured fragment. A click on **Play** starts local narration. **Show code** pauses at the current sentence and opens its exact side and fragment. **Making of** returns to the same point. Use the scene titles and segments to replay individual parts. Existing tours without a movie still open in the reader.
 
-The skill authors the story when Codex prepares the tour. Installing the plugin does not watch GitHub or retroactively generate stories. Ask the skill to add Making of to a saved tour to use its existing sources. See the [authoring guide](plugins/codemap-tour/skills/code-tour/SKILL.md) for all eight visual types and the one-based cue format.
+The skill authors the story when Codex prepares the tour. Installing the plugin does not watch GitHub or retroactively generate stories. Ask the skill to add Making of to a saved tour to use its existing sources. See the [authoring guide](plugins/codemap-tour/skills/code-tour/SKILL.md) for all nine visual types and the one-based cue format.
+
+### Show the application
+
+**Making of** can replace a schematic cue with a screenshot or silent recording of the application. Opening the player or selecting a scene shows a still first frame until you press **Play**. Click the capture to pause and inspect it at a larger size. The movie clock drives the clip, including after a jump back from code. The reader draws clips on a canvas and uses the narration clock for animated WebP. The expanded player has an independent timeline. For hosts without video decoding, use animated WebP or a screenshot. The underlying diagram remains available if decoding fails.
+
+After publishing a movie, call `tour_attach_media` with its `tourId` and a complete list such as `files: [{scene: 1, cue: 2, path: "test-results/menu.mp4", alt: "The row menu opens"}]`. Use repository-relative PNG, JPEG, WebP, MP4 or WebM files (6 MiB each, 24 MiB total). Both indexes start at one. Use synthetic data and inspect the capture before attaching. Only descriptions and file metadata travel with normal tour state. The local reader fetches the media in chunks. Updating the cue or changing its source hides a stale attachment. Use an empty list to detach everything. Local copies remain under the data directory in `media/<tourId>` until removed.
+
+### Inline code in Making of
+
+The film can cut from a diagram to the statement that explains it and back again. Each narrated cue can highlight one to three lines in a captured source fragment. The player shows up to six numbered lines, dims the surrounding context and reveals the highlight in time with speech or captions. **Show code** opens the full citation.
+
+Saved code scenes also work. When no explicit range is given, the player uses the first matching Happy Path line, or shows the excerpt without emphasis if none is available. Manual seeking and reduced motion skip the crossfade.
+
+### Canvas animation
+
+A Making of scene can draw a branching diagram or a proportional time strip. In a diagram, a marker follows the active connection as the narrator explains it. In a strip, segment widths represent the supplied values and the playhead moves within the segment for the current sentence. For example, 72, 6, 72 and 19 hours can be compared even if the spoken captions have similar lengths.
+
+The built-in Canvas 2D renderer uses the same playback position as local speech and timed captions. Pause, jump between sentences or inspect code without losing the animation position. Reduced motion keeps the diagram static within each sentence. Labels remain readable HTML. Tours supply only validated data. There is no user script, external animation runtime or network asset to load.
 
 ### Choose a local voice
 
@@ -117,5 +135,8 @@ codex plugin add codemap-tour@codemap-tour
 Codex CLI can load the tools and skill; displaying the code reader requires a desktop host with MCP Apps UI support.
 
 ## License
+
+The reader includes [Mediabunny 1.66.8](https://www.npmjs.com/package/mediabunny/v/1.66.8) for in-memory video decoding. [Original package with source](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz) · [Bundled notices](THIRD_PARTY_NOTICES.md).
+
 
 [MIT](LICENSE). Bundled dependencies retain their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

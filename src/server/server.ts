@@ -1,3 +1,4 @@
+import { MovieMedia, mediaInput, mediaRequest } from "./media";
 import { Narrator } from "./narration";
 import { VoicePreferences, languageFor } from "./voices";
 import { voiceChoiceSchema } from "../shared/voices";
@@ -21,12 +22,20 @@ import { lineNoteInputSchema } from "../shared/code-comments";
 import { tourInputSchema, tourNotesSchema } from "./snapshots";
 import { ConversationTours } from "./conversations";
 
-const resourceUri = "ui://codemap-tour/reader-v0.4.0.html";
-const server = new McpServer({ name: "codemap-tour", version: "0.4.0" });
+const resourceUri = "ui://codemap-tour/reader-v0.7.2.html";
+const server = new McpServer({ name: "codemap-tour", version: "0.7.2" });
 const dataDir = path.resolve(
   process.env.CODEMAP_TOUR_DATA_DIR || path.join(homedir(), ".codemap-tour"),
 );
 const tours = new ConversationTours(dataDir);
+const media = new MovieMedia(path.join(dataDir, "media"));
+function state(
+  extra: Parameters<typeof tours.state>[0],
+  inConversation = false,
+) {
+  const value = tours.state(extra, inConversation);
+  return { ...value, media: media.list(value.tour) };
+}
 const preferences = new VoicePreferences(path.join(dataDir, "voices"));
 const narrator = new Narrator(preferences);
 server.server.onclose = () => narrator.close();
@@ -88,7 +97,7 @@ registerAppTool(
   },
   async (_args, extra) => {
     tours.sidebar(extra);
-    return result(tours.state(extra), "Code Tour sidebar reader.");
+    return result(state(extra), "Code Tour sidebar reader.");
   },
 );
 
@@ -107,7 +116,7 @@ registerAppTool(
     },
   },
   async (_args, extra) =>
-    result(tours.state(extra, true), "Code Tour for this conversation."),
+    result(state(extra, true), "Code Tour for this conversation."),
 );
 
 server.registerTool(
@@ -152,9 +161,51 @@ server.registerTool(
     _meta: { ui: { visibility: ["model", "app"] } },
   },
   async (_args, extra) =>
-    result(tours.state(extra), "Current conversation tour state."),
+    result(state(extra), "Current conversation tour state."),
 );
 
+server.registerTool(
+  "tour_attach_media",
+  {
+    title: "Attach application captures",
+    description:
+      "Replace the complete set of Making of screenshots or short recordings for this tour. Files must be repository-relative PNG/JPEG/WebP/MP4/WebM files. Each 1-based scene and cue accepts one file with alt text. Pass [] to clear. Inspect captures for private data first.",
+    inputSchema: mediaInput,
+    annotations: { ...local, readOnlyHint: false },
+  },
+  async (args, extra) => {
+    try {
+      const files = await media.attach(
+        tours.session(extra, true).current(),
+        args,
+      );
+      return result({ media: files }, "Captured application media.");
+    } catch (cause) {
+      return error(cause);
+    }
+  },
+);
+server.registerTool(
+  "tour_media",
+  {
+    title: "Read local capture",
+    description:
+      "Read part of a captured screenshot or clip for the current conversation.",
+    inputSchema: mediaRequest,
+    annotations: local,
+    _meta: { ui: { visibility: ["app"] } },
+  },
+  async (args, extra) => {
+    try {
+      return result(
+        await media.chunk(tours.session(extra).current(), args),
+        "Captured media chunk.",
+      );
+    } catch (cause) {
+      return error(cause);
+    }
+  },
+);
 server.registerTool(
   "tour_voice_settings",
   {

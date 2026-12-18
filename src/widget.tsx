@@ -1,3 +1,5 @@
+import { Captures } from "./viewer/AppCapture";
+import type { Capture } from "./server/media";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "@modelcontextprotocol/ext-apps";
@@ -12,12 +14,13 @@ import type { TourView } from "./server/snapshots";
 import "./widget.css";
 
 const app = new App(
-  { name: "Code Tour", version: "0.4.0" },
+  { name: "Code Tour", version: "0.7.2" },
   { availableDisplayModes: ["inline", "fullscreen"] },
   { autoResize: false },
 );
 const openai = new OpenAIExtensions(app);
 type TourState = {
+  media?: Capture[];
   tour: TourView | null;
   context?: { threadId?: string; scope?: string; hasOtherTour?: boolean };
 };
@@ -39,6 +42,7 @@ async function call<T>(
 }
 
 function Reader() {
+  const [media, setMedia] = useState<Capture[]>([]);
   const [view, setView] = useState<TourView | null>(null);
   const [connected, setConnected] = useState(false);
   const [connectionError, setConnectionError] = useState("");
@@ -92,6 +96,10 @@ function Reader() {
         state.context?.scope === "sidebar" ||
         (!!state.context?.threadId &&
           state.tour?.context?.threadId === state.context.threadId);
+      const next = belongsHere ? (state.media ?? []) : [];
+      setMedia((current) =>
+        JSON.stringify(current) === JSON.stringify(next) ? current : next,
+      );
       apply(belongsHere ? state.tour : null);
       setHasOtherTour(
         !!state.context?.hasOtherTour || (!!state.tour && !belongsHere),
@@ -200,15 +208,17 @@ function Reader() {
         throw new Error("No active tour.");
       const payload = JSON.parse(options.body) as Record<string, unknown>;
       const name =
-        url === "/voices"
-          ? "tour_voice_settings"
-          : url === "/narrate"
-            ? "tour_narrate"
-            : url.endsWith("/source")
-              ? "tour_source"
-              : url.endsWith("/diff")
-                ? "tour_diff"
-                : "";
+        url === "/media"
+          ? "tour_media"
+          : url === "/voices"
+            ? "tour_voice_settings"
+            : url === "/narrate"
+              ? "tour_narrate"
+              : url.endsWith("/source")
+                ? "tour_source"
+                : url.endsWith("/diff")
+                  ? "tour_diff"
+                  : "";
       if (!name) throw new Error("Unsupported tour request.");
       const response = await call<T>(name, {
         tourId: current.review.id,
@@ -376,23 +386,25 @@ function Reader() {
     connected && !!(openai.message || app.getHostCapabilities()?.message?.text);
   return (
     <>
-      <CodeTour
-        key={view.review.id}
-        review={view.review}
-        scenario={view.scenario}
-        selection={view.selection}
-        chapterOrder={view.chapterOrder}
-        lineComments={view.lineComments}
-        onLineFocus={setFocusedLines}
-        onSourceFocus={setFocusedSource}
-        onDiscussLine={canMessage ? discussLine : undefined}
-        diffRequiresBoth
-        embedded
-        onSelect={select}
-        request={request}
-        onClose={() => void app.requestTeardown()}
-        onAskCodex={canMessage ? ask : undefined}
-      />
+      <Captures.Provider value={media}>
+        <CodeTour
+          key={view.review.id}
+          review={view.review}
+          scenario={view.scenario}
+          selection={view.selection}
+          chapterOrder={view.chapterOrder}
+          lineComments={view.lineComments}
+          onLineFocus={setFocusedLines}
+          onSourceFocus={setFocusedSource}
+          onDiscussLine={canMessage ? discussLine : undefined}
+          diffRequiresBoth
+          embedded
+          onSelect={select}
+          request={request}
+          onClose={() => void app.requestTeardown()}
+          onAskCodex={canMessage ? ask : undefined}
+        />
+      </Captures.Provider>
       {notice && (
         <button className="tour-plugin-notice" onClick={() => setNotice("")}>
           {notice} ×

@@ -1,3 +1,4 @@
+import { codeFrame } from "../src/shared/making-of";
 import test from "node:test";
 import { lineDiscussionText } from "../src/shared/code-comments";
 import assert from "node:assert/strict";
@@ -255,7 +256,7 @@ test("the bundled MCP server advertises a native thread tab and serves a complet
   }
   assert.deepEqual(panel.inputSchema.properties, {});
   assert.ok(
-    config.mcpServers["codemap-tour"].args[0].endsWith("/0.4.0/server.mjs"),
+    config.mcpServers["codemap-tour"].args[0].endsWith("/0.7.2/server.mjs"),
   );
   const resource = await client.readResource({
     uri: (reader._meta?.ui as { resourceUri: string }).resourceUri,
@@ -914,4 +915,145 @@ test("Making of validates cue sources and scene geometry before changing the sav
     /fragment/,
   );
   assert.deepEqual(session.current(), published);
+});
+
+test("Making of stores declarative canvas scenes and rejects invalid geometry on edits", async (t) => {
+  const f = await fixture();
+  t.after(f.dispose);
+  await f.write("step.ts", "run();");
+  const file = f.root + "/canvas.json";
+  const session = new TourSession(file, "canvas");
+  const scene = {
+    visual: "canvas" as const,
+    items: ["Receive", "Skip", "Import"],
+    title: "Choose",
+    cues: [{ text: "Import", stop: 1, focus: 3 }],
+  };
+  const links = [
+    { from: 1, to: 2 },
+    { from: 1, to: 3 },
+  ];
+  const makingOf = {
+    title: "Demo",
+    language: "en",
+    scenes: [
+      scene,
+      { ...scene, canvas: { links } },
+      { ...scene, canvas: { weights: [1, 2, 3] } },
+    ],
+  };
+  const published = await session.publish({
+    repository: f.repo,
+    title: "Tour",
+    makingOf,
+    stops: [
+      {
+        label: "Step",
+        detail: "Where",
+        after: { path: "step.ts", startLine: 1, endLine: 1 },
+      },
+    ],
+  });
+  const restored = new TourSession(file, "canvas").current()!;
+  assert.deepEqual(
+    restored.scenario.makingOf?.scenes.map((s) => s.canvas),
+    [undefined, { links }, { weights: [1, 2, 3] }],
+  );
+  for (const delta of [
+    { canvas: { weights: [1, 2] } },
+    { canvas: { weights: [1, 2, 0] } },
+    { canvas: { links, weights: [1, 2, 3] } },
+    { canvas: { links: [{ from: 1, to: 4 }] } },
+    { canvas: { links: [{ from: 3, to: 1 }] } },
+    { canvas: { links: [links[0], links[0]] } },
+    { canvas: { links, script: "no scripting" } },
+    { visual: "timeline" as const, canvas: { links } },
+  ])
+    assert.throws(() =>
+      session.describe(published.review.id, {
+        makingOf: { ...makingOf, scenes: [{ ...scene, ...delta }] },
+      }),
+    );
+  assert.deepEqual(session.current(), published);
+});
+
+test("Making of highlights only cited lines and centers a bounded window around the explanation", async (t) => {
+  const f = await fixture();
+  t.after(f.dispose);
+  await f.write("main.ts", "let i = 0;\n".repeat(20));
+  const session = new TourSession(f.root + "/highlight.json", "highlight");
+  const path = "main.ts";
+  const cue = { text: "Show the assignment.", stop: 1, focus: 1 };
+  const scene = {
+    visual: "code" as const,
+    title: "Why",
+    items: ["Assignment"],
+    cues: [cue],
+  };
+  const makingOf = { title: "Demo", language: "en", scenes: [scene] };
+  const draft = {
+    repository: f.repo,
+    title: "Tour",
+    makingOf,
+    stops: [
+      {
+        label: "Step",
+        detail: "Which line",
+        after: { path, startLine: 4, endLine: 18 },
+        happyPath: [{ side: "after", path, startLine: 14, endLine: 17 }],
+      },
+    ],
+  };
+  const first = await session.publish(draft);
+  const step = first.scenario.after[0],
+    ref = step.evidence[0];
+  const saved = first.scenario.makingOf!.scenes[0].cues[0];
+  assert.deepEqual(codeFrame(step, ref, saved), {
+    first: 14,
+    last: 14,
+    source: { ...ref, startLine: 12, endLine: 17 },
+  });
+  assert.equal(
+    codeFrame({ ...step, happyPath: [] }, ref, saved).first,
+    undefined,
+  );
+  assert.equal(
+    codeFrame(step, { ...ref, blob: "different" }, saved).first,
+    undefined,
+  );
+  const update = (
+    startLine: number,
+    endLine?: number,
+    visual: "code" | "flow" = "code",
+  ) =>
+    session.describe(first.review.id, {
+      makingOf: {
+        ...makingOf,
+        scenes: [
+          {
+            ...scene,
+            visual,
+            cues: [{ ...cue, highlight: { startLine, endLine } }],
+          },
+        ],
+      },
+    });
+  assert.throws(() => update(3), /outside/);
+  assert.throws(() => update(17, 19), /outside/);
+  assert.throws(() => update(8, 7), /consecutive/);
+  assert.throws(() => update(8, 11), /consecutive/);
+  assert.throws(() => update(8, 9, "flow"), /Only code/);
+  assert.deepEqual(session.current(), first);
+  const lastCue = update(17, 18).scenario.makingOf!.scenes[0].cues[0];
+  assert.deepEqual(codeFrame(step, ref, lastCue), {
+    first: 17,
+    last: 18,
+    source: { ...ref, startLine: 13, endLine: 18 },
+  });
+  const firstCue = update(4).scenario.makingOf!.scenes[0].cues[0];
+  assert.deepEqual(codeFrame(step, ref, firstCue), {
+    first: 4,
+    last: 4,
+    source: { ...ref, startLine: 4, endLine: 9 },
+  });
 });

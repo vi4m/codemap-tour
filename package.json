@@ -1,6 +1,6 @@
 {
   "name": "codemap-tour",
-  "version": "0.4.0",
+  "version": "0.7.2",
   "private": true,
   "type": "module",
   "description": "A focused code reader and player for guided tours in Codex.",
@@ -24,14 +24,15 @@
     "@codemirror/state": "^6.7.5",
     "@codemirror/view": "^6.43.12",
     "@lezer/highlight": "^1.2.3",
+    "@modelcontextprotocol/ext-apps": "1.7.5",
     "@modelcontextprotocol/sdk": "^1.30.0",
+    "@openai/mcp-extensions": "0.2.1",
     "diff": "^9.0.0",
     "lucide-react": "^1.47.0",
+    "mediabunny": "1.66.8",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "zod": "^4.6.5",
-    "@modelcontextprotocol/ext-apps": "1.7.5",
-    "@openai/mcp-extensions": "0.2.1"
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",

@@ -355,7 +355,18 @@ async function findRoot(repository: string) {
   return realpath(root);
 }
 
-async function readWorkingTree(root: string, parts: string[]) {
+export async function readRepositoryFile(
+  root: string,
+  file: string,
+  limit: number,
+) {
+  return readWorkingTree(await realpath(root), validatePath(file), limit);
+}
+async function readWorkingTree(
+  root: string,
+  parts: string[],
+  limit = MAX_FILE_BYTES,
+) {
   let current = root;
   for (const part of parts) {
     current = path.join(current, part);
@@ -377,9 +388,15 @@ async function readWorkingTree(root: string, parts: string[]) {
   );
   try {
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.size > MAX_FILE_BYTES)
-      throw new Error("Source must be a text file under 1 MiB.");
-    return await handle.readFile();
+    if (!stat.isFile() || stat.size > limit)
+      throw new Error(
+        limit === MAX_FILE_BYTES
+          ? "Source must be a text file under 1 MiB."
+          : "Capture must be a regular file up to 6 MiB.",
+      );
+    const bytes = await handle.readFile();
+    if (bytes.length > limit) throw Error("Capture exceeds the size limit.");
+    return bytes;
   } finally {
     await handle.close();
   }

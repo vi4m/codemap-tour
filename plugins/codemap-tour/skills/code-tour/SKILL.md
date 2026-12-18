@@ -20,7 +20,7 @@ Tours are saved separately for each conversation using the conversation ID suppl
 Include `makingOf` in `tour_publish` for every new PR or implementation tour with a behavior, trade-off, interaction, or failure mode worth explaining. Do this without a separate prompt for a movie, voice or visual style. Skip it for purely mechanical or trivial edits, or when the user asks for code only. An explicit Making of request always takes precedence. Keep the usual introduction and code stops. If the running tool schema lacks `makingOf`, explain that the backend needs upgrading and restarting.
 
 1. Inspect the base/head diff, relevant callers and tests. Use the actual PR revisions, not unrelated checkout changes. Use available task discussion, review notes and observed failures as evidence. Never invent failed attempts, author intent, elapsed times or test results. Label illustrative data in the narration, keep it synthetic, and leave credentials and personal information out.
-2. Start from the user's problem. Show one example, the constraint, how the change works, then how a developer can check it. Group scenes by question, not file. Typically use 2–5 scenes, each with 2–4 short spoken cues. Let each cue change something visible. Avoid narrating filenames, markup or code aloud. Use the user's language throughout, with a matching language code.
+2. Open with one or two plain sentences about the user-visible problem and what this PR changes. Put this in the orientation summary and the first spoken cues before implementation detail. Distinguish proposals from implemented behavior. Show one example, the constraint, how the change works, then how a developer can check it. Group scenes by question, not file. Typically use 2–5 scenes, each with 2–4 short spoken cues. Let each cue change something visible. Avoid narrating filenames, markup or code aloud. Use the user's language throughout, with a matching language code.
 3. Choose `visual` from the explanation needed at this moment. Do not select by framework, file count, or PR number. Prefer a concrete interaction to an architectural diagram when it fully explains the change.
 
 | Question | Visual | How to stage it |
@@ -29,12 +29,13 @@ Include `makingOf` in `tour_publish` for every new PR or implementation tour wit
 | Which records match? | filter | Start with all indexes selected. Keep matching indexes selected and focus a survivor. |
 | Where does a value go? | flow | Name the participating stages, advance focus along the route. |
 | Which transitions are allowed? | states | Use lifecycle states, move to the next valid state or return to an earlier one. |
+| Which branch runs, or where is the time spent? | canvas | Draw a branching route with links or a proportional strip with weights. Use the canvas rules below. |
 | What happens over time? | timeline | Label events or supported retry windows. Use actual measured times only when available. |
 | What observable result changed? | compare | Exactly two items, label before and after explicitly. Cite the correct side for each. |
 | How can we tell it works? | checks | One assertion per item, in order. Cite the relevant test. Describe the expectation unless execution was observed. |
-| Which expression explains the result? | code | Label the idea. Point each cue at a short captured fragment of 1–6 lines for inline preview. |
+| Which expression explains the result? | code | Show the decisive statement between the diagram and its consequence. Use the inline code rules below. |
 
-Supply `{title, language, scenes: [{title, visual, items, cues}]}`. Language uses a two-letter code such as `pl` or `en-US`. Use 1–10 scenes, 1–6 short item labels (64 characters each) and 1–6 cues per scene. A cue is `{text, focus, stop, side?, fragment?, selected?}`. Text is one natural utterance of at most 240 characters. All indexes start at **1**. Focus indexes the scene items. Only selection and filter scenes take `selected`, an array of item indexes. Stop indexes the original code stops, excluding both introductions. Side defaults to after. Fragment indexes the citations on that side and defaults to 1. Cite an existing fragment on every cue, even in the opening. Use the exact same indexes when updating a tour.
+Supply `{title, language, scenes: [{title, visual, items, cues}]}`. Language uses a two-letter code such as `pl` or `en-US`. Use 1–10 scenes, 1–6 short item labels (64 characters each) and 1–6 cues per scene. A cue is `{text, focus, stop, side?, fragment?, selected?, highlight?}`. Text is one natural utterance of at most 240 characters. All indexes start at **1**. Focus indexes the scene items. Only selection and filter scenes take `selected`, an array of item indexes. Stop indexes the original code stops, excluding both introductions. Side defaults to after. Fragment indexes the citations on that side and defaults to 1. Cite an existing fragment on every cue, even in the opening. Use the exact same indexes when updating a tour.
 
 Example for a tour whose first stop has two after citations:
 
@@ -53,6 +54,46 @@ Example for a tour whose first stop has two after citations:
   }]
 }
 ```
+
+### Show the actual interaction
+
+For a visible UI change, show the user what happens after the action. Prefer a short capture of the actual application at the cited revision over a schematic list when describing menus, dialogs, downloads or other visible effects. Use a disposable local session with synthetic data or verified existing screenshots. Inspect the result, avoid production actions and private data, and identify test data or simulated API responses. Record the input, the resulting UI and any important state that survives the action. Keep the diagram for the underlying mechanism.
+
+After publication, use `tour_attach_media` when available. Supply `tourId` and the complete `files` array of `{scene, cue, path, alt}` entries. Scene and cue numbers start at 1. Each path is relative to the tour repository, for example an ignored Playwright output under test-results. Use a PNG, JPEG or WebP, or a short silent MP4 or WebM, one per spoken cue, at most 6 MiB each and 24 MiB total. Include a short accessible description in the tour language. Clips follow narration progress. Prefer animated WebP for portable UI recordings. Verify actual frames and the resulting UI, not just the attachment list. If the panel reports an unavailable preview, use an animated WebP or an inspected still from the same capture. Keep the underlying cue and source usable without the media. Check `tour_state.media` afterwards. Read the existing attachments before replacing them. Reattach after rewriting relevant cues. If no capture is possible, explicitly describe the simulated view and avoid claiming the recording exists.
+
+### Inline code in Making of
+
+When a specific expression explains a surprising result or a key decision in a PR, show it in the film. Start with the problem and a concrete visual example, cut to one brief `code` scene, then return to the visual to show what follows. Keep the full code walkthrough in the reader. Skip the insert when the story has no useful line to show.
+
+- Use one idea per cue. Start the sentence with the behavior of the highlighted statement. Do not recite code or line numbers. Keep the whole insert short, typically 5–12 seconds.
+- Point each cue at a real citation and set `highlight` to 1–3 consecutive absolute source lines inside that specific side and fragment. Example: `{"text":"The timer starts as soon as the request arrives.", "stop":2, "fragment":1, "focus":1, "highlight":{"startLine":42,"endLine":43}}`. Omit endLine for one line. The player supplies context, dims the surrounding lines and follows the narration automatically. Never paste source text into scene items.
+- Without an explicit highlight, the first matching Happy Path line in the citation is used. Without either, the first six lines appear with equal emphasis. When working with an older tool schema, omit unsupported fields. Show code still opens the original citation.
+
+### Canvas scenes
+
+Use `visual: "canvas"` for animated branching diagrams and proportional comparisons. The reader draws locally from data only. Do not send code, markup, Mermaid text or asset URLs. Verify that the running tool accepts canvas. On older backends use flow or timeline and disclose the fallback.
+
+- With no canvas settings, items form a chain. For a branch or join, pass `canvas.links` with 1–12 distinct directed connections from a lower to a higher 1-based item index. Number items in reading order. Prefer two short labels per row. Point consecutive cues at the source and destination of the path being explained. The marker follows the previous focus into the new one when linked, otherwise it highlights all incoming connections.
+- For a time strip, pass `canvas.weights` instead, one positive number per item in the same unit. Include values and units in the labels. Narrate in item order. The widths encode the values, while playback follows the voice. Use verified values or explicitly label an illustrative example.
+- Keep the same source citation and focus rules as other scenes. Do not use `selected` for canvas.
+
+Example scene with a fork:
+
+```json
+{
+  "title": "Where did the sample stop?",
+  "visual": "canvas",
+  "items": ["Receipt check", "Awaiting shipment", "In the lab"],
+  "canvas": {"links": [{"from": 1, "to": 2}, {"from": 1, "to": 3}]},
+  "cues": [
+    {"text": "Check for the receipt scan.", "focus": 1, "stop": 1},
+    {"text": "With no scan, check with the sender.", "focus": 2, "stop": 1},
+    {"text": "With a scan, start the lab clock.", "focus": 3, "stop": 2}
+  ]
+}
+```
+
+For a strip use, for example, `"items": ["Transit · 2 h", "Processing · 6 h"], "canvas": {"weights": [2, 6]}` with one cue per item.
 
 Check `tour_state.tour.scenario.makingOf` after publication. If the user asks to add or revise a film on an existing tour, inspect the captured evidence with `tour_source` and use `tour_describe` with `tourId` and a complete replacement `makingOf`. Preserve the other tour content. A request to reopen or resume alone does not regenerate the movie.
 

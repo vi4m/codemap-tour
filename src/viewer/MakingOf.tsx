@@ -1,6 +1,8 @@
+import { AppCapture, Captures } from "./AppCapture";
+import { CanvasScene } from "./CanvasScene";
 import { VoicePicker, progressLabel, speech, voiceName } from "./VoicePicker";
 import type { Choice, Settings, SpeechResult } from "../shared/voices";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   Check,
@@ -21,47 +23,15 @@ import {
   type Cue,
   type Scene,
 } from "../shared/making-of";
-import type { Scenario, SourceRef } from "../shared/model";
+import type { Scenario } from "../shared/model";
 import type { api } from "./api";
-import { highlight } from "./SourceCode";
+import { CodeInsert } from "./CodeInsert";
 import "./making-of.css";
 
 type Request = typeof api;
 type Shot = { cue: Cue; scene: Scene; sceneIndex: number; cueIndex: number };
 
-function Excerpt({ source, request }: { source: SourceRef; request: Request }) {
-  const [lines, setLines] = useState("…");
-  useEffect(() => {
-    const controller = new AbortController();
-    request<{ content: string }>("/source", {
-      method: "POST",
-      body: JSON.stringify({ ref: source, context: 0, limit: 6 }),
-      signal: controller.signal,
-    })
-      .then(({ content }) => setLines(content.trim()))
-      .catch(() => {
-        if (!controller.signal.aborted) setLines("—");
-      });
-    return () => controller.abort();
-  }, [source, request]);
-  return (
-    <pre>
-      {lines.split("\n").map((line, i) => (
-        <div key={i}>{highlight(line)}</div>
-      ))}
-    </pre>
-  );
-}
-
-function Diagram({
-  shot,
-  source,
-  request,
-}: {
-  shot: Shot;
-  source: SourceRef;
-  request: Request;
-}) {
+function Diagram({ shot }: { shot: Shot }) {
   const {
     scene: { visual, items },
     cue,
@@ -116,13 +86,6 @@ function Diagram({
           {visual === "selection" ? "◀" : "●"}
         </span>
       )}
-      {visual === "code" && (
-        <Excerpt
-          key={JSON.stringify(source)}
-          source={source}
-          request={request}
-        />
-      )}
     </div>
   );
 }
@@ -149,7 +112,17 @@ export function MakingOf({
   exit: () => void;
 }) {
   const pl = movie.language.startsWith("pl");
+  const captures = useContext(Captures);
+
   const [shots] = useState(() => sequence(movie));
+  const captureAt = (index: number) =>
+    visible && shots[index]
+      ? captures.find(
+          (m) =>
+            m.scene === shots[index].sceneIndex + 1 &&
+            m.cue === shots[index].cueIndex + 1,
+        )
+      : undefined;
   const [index, setIndex] = useState(0);
   const [running, setRunning] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -189,6 +162,7 @@ export function MakingOf({
   const [status, setStatus] = useState<
     "ready" | "loading" | "voice" | "captions"
   >("ready");
+  const [crossfade, setCrossfade] = useState(false);
   const [fraction, setFraction] = useState(0);
   const [restart, setRestart] = useState(0);
   const strip = useRef<HTMLElement>(null);
@@ -222,7 +196,13 @@ export function MakingOf({
       /* Timed captions work without Web Audio. */
     }
   }
-  function jump(next: number) {
+  function jump(next: number, advance = false) {
+    // Seeks go straight to their destination. Only continuous playback dissolves.
+    setCrossfade(
+      advance &&
+        sceneIndex !== shots[next].sceneIndex &&
+        (scene.visual === "code" || shots[next].scene.visual === "code"),
+    );
     position.current = 0;
     setFraction(0);
     setIndex(next);
@@ -305,7 +285,7 @@ export function MakingOf({
           setRunning(false);
           setPreview(false);
           jump(index);
-        } else if (index + 1 < shots.length) jump(index + 1);
+        } else if (index + 1 < shots.length) jump(index + 1, true);
         else setRunning(false);
       };
       tick();
@@ -340,6 +320,16 @@ export function MakingOf({
     document.addEventListener("visibilitychange", hide);
     return () => document.removeEventListener("visibilitychange", hide);
   }, [visible]);
+  // Drive both the dissolve and the line sweep from the existing speech clock.
+  const blend = crossfade ? Math.min(1, fraction * 10) : 1;
+  const layers = [index];
+  if (blend < 1) layers.unshift(index - 1);
+  // Mount the next insert early so the captured lines are ready on the first frame.
+  if (
+    visible &&
+    (shots[index + 1]?.scene.visual === "code" || captureAt(index + 1))
+  )
+    layers.push(index + 1);
   const playLabel = finished
     ? pl
       ? "Od początku"
@@ -405,15 +395,78 @@ export function MakingOf({
         />
       )}
       <div className="mo-body">
-        <div className="mo-art">
-          <small>{movie.title}</small>
-          <h2>{scene.title}</h2>
-          <Diagram
-            key={sceneIndex}
-            shot={shot}
-            source={ref}
-            request={request}
-          />
+        <div className="mo-stage">
+          {layers.map((i) => {
+            const frame = shots[i],
+              visual = frame.scene.visual;
+            const capture = captureAt(i);
+            const outgoing = i < index,
+              upcoming = i > index;
+            const opacity = outgoing ? 1 - blend : blend;
+            const reveal =
+              outgoing || (!running && fraction === 0)
+                ? 1
+                : Math.max(
+                    0,
+                    Math.min(1, (fraction - (crossfade ? 0.05 : 0)) * 5),
+                  );
+            return (
+              <div
+                key={
+                  capture
+                    ? "capture-" + i + "-" + capture.hash
+                    : visual === "code"
+                      ? "insert-" + i
+                      : frame.sceneIndex
+                }
+                className={"mo-art" + (outgoing ? " mo-outgoing" : "")}
+                hidden={upcoming}
+                aria-hidden={i !== index}
+                style={
+                  blend < 1
+                    ? {
+                        opacity,
+                        transform:
+                          "translateY(" +
+                          (1 - opacity) * (outgoing ? -12 : 12) +
+                          "px)",
+                      }
+                    : undefined
+                }
+              >
+                <small>{movie.title}</small>
+                <h2>{frame.scene.title}</h2>
+                {capture ? (
+                  <AppCapture
+                    capture={capture}
+                    request={request}
+                    fraction={upcoming ? 0 : outgoing ? 1 : fraction}
+                    pl={pl}
+                    onExpand={() => setRunning(false)}
+                    fallback={<Diagram shot={frame} />}
+                  />
+                ) : visual === "code" ? (
+                  <CodeInsert
+                    scenario={scenario}
+                    cue={frame.cue}
+                    request={request}
+                    idea={frame.scene.items[frame.cue.focus - 1]}
+                    progress={reveal}
+                    pl={pl}
+                    visible={!upcoming && visible}
+                  />
+                ) : visual === "canvas" ? (
+                  <CanvasScene
+                    scene={frame.scene}
+                    cueIndex={frame.cueIndex}
+                    fraction={outgoing ? 1 : fraction}
+                  />
+                ) : (
+                  <Diagram shot={frame} />
+                )}
+              </div>
+            );
+          })}
         </div>
         <div className="mo-sub" aria-live="polite">
           {cue.text}

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { fixture } from "./helpers";
@@ -9,7 +9,7 @@ import { fixture } from "./helpers";
 test("conversation-panel app bridge renders the reader and keeps the selected code in sync", async ({
   page,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(110000);
   execFileSync(process.execPath, ["scripts/build.mjs"]);
   const f = await fixture();
   const client = new Client({ name: "tour-browser-test", version: "1" });
@@ -81,7 +81,46 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
               title: "Look at the return",
               visual: "code",
               items: ["Result"],
-              cues: [{ text: "The result changes.", focus: 1, stop: 1 }],
+              cues: [
+                { text: "The result changes.", focus: 1, stop: 1 },
+                {
+                  text: "Follow the worker.",
+                  focus: 1,
+                  stop: 2,
+                  fragment: 2,
+                  highlight: { startLine: 51, endLine: 52 },
+                },
+              ],
+            },
+            {
+              title: "Choose an output",
+              visual: "canvas",
+              items: ["Worker", "Success", "Retry"],
+              canvas: {
+                links: [
+                  { from: 1, to: 2 },
+                  { from: 1, to: 3 },
+                ],
+              },
+              cues: [
+                { text: "Start at the worker.", focus: 1, stop: 2 },
+                {
+                  text: "The worker can retry.",
+                  focus: 3,
+                  stop: 2,
+                  fragment: 2,
+                },
+              ],
+            },
+            {
+              title: "Time spent",
+              visual: "canvas",
+              items: ["Queue · 3 s", "Work · 1 s"],
+              canvas: { weights: [3, 1] },
+              cues: [
+                { text: "Wait in the queue.", focus: 1, stop: 1 },
+                { text: "Run the worker.", focus: 2, stop: 2 },
+              ],
             },
           ],
         },
@@ -206,7 +245,11 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     const resource = await client.readResource({ uri: resourceUri });
     const entry = resource.contents[0];
     if (!("text" in entry)) throw new Error("Expected an HTML resource.");
-    const html = entry.text;
+    // Match the native panel: direct data: and blob: video sources are blocked.
+    const html = entry.text.replace(
+      "<head>",
+      `<head><meta http-equiv="Content-Security-Policy" content="media-src 'self'; img-src 'self' data:">`,
+    );
     const host = await build({
       entryPoints: ["tests/tour-plugin-host.ts"],
       bundle: true,
@@ -300,6 +343,53 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     await expect(film).toBeVisible();
     await expect(film.locator(".current")).toHaveText(/Worker/);
     await expect(film.locator(".selected")).toHaveText("Input");
+    const photo = await page.locator("iframe").screenshot();
+    await writeFile(f.repo + "/capture.png", photo);
+    const tourId = (published.structuredContent as { tourId: string }).tourId;
+    const attach = (files: unknown[]) =>
+      client.callTool({
+        name: "tour_attach_media",
+        _meta: { threadId: "browser-test-thread" },
+        arguments: { tourId, files },
+      });
+    expect(
+      (
+        await attach([
+          { path: "capture.png", scene: 1, cue: 1, alt: "Example table" },
+        ])
+      ).isError,
+    ).not.toBeTruthy();
+    await expect(film.locator(".mo-enlarge img")).toBeVisible();
+    await film.getByRole("button", { name: "Expand application view" }).click();
+    await expect(
+      reader.getByRole("dialog").getByRole("img", { name: "Example table" }),
+    ).toBeVisible();
+    await reader.getByRole("button", { name: "Close preview" }).click();
+
+    // Two seconds of VP8, first red then blue. Seek while the narration is paused.
+    await writeFile(
+      f.repo + "/click.webm",
+      await readFile("tests/fixtures/click.webm"),
+    );
+    const video = await attach([
+      { path: "click.webm", scene: 1, cue: 1, alt: "Click preview" },
+    ]);
+    expect(video.isError).not.toBeTruthy();
+    const preview = film.locator(".mo-enlarge canvas");
+    const pixel = (loc: typeof preview) =>
+      loc.evaluate((el: HTMLCanvasElement) => {
+        const [r, , b] = el.getContext("2d")!.getImageData(4, 4, 1, 1).data;
+        return r - b;
+      });
+    await expect.poll(() => pixel(preview)).toBeGreaterThan(180);
+    await film.getByRole("button", { name: "Expand application view" }).click();
+    const full = reader.getByRole("dialog");
+    await full.getByRole("slider").fill("0.8");
+    await expect.poll(() => pixel(full.locator("canvas"))).toBeLessThan(-180);
+    await reader.getByRole("button", { name: "Close preview" }).click();
+    await expect.poll(() => pixel(preview)).toBeGreaterThan(180);
+    await attach([]);
+    await expect(film.locator(".current")).toHaveText(/Worker/);
     const openVoices = film.getByRole("button", { name: "Choose voice" });
     await openVoices.click();
     const dialog = reader.getByRole("dialog", { name: "Narration settings" });
@@ -321,9 +411,30 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     await dialog.getByRole("button", { name: /Wilga/ }).click();
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(openVoices).toContainText("Emma");
+    // A native <img> would loop the WebP even while the player is idle.
+    // Exercise the same path as an embedded host without ImageDecoder.
+    await film.evaluate(() => {
+      Object.defineProperty(window, "ImageDecoder", {
+        value: undefined,
+        configurable: true,
+      });
+    });
+    await writeFile(
+      f.repo + "/start.webp",
+      await readFile("tests/fixtures/start.webp"),
+    );
+    const animation = await attach([
+      { path: "start.webp", scene: 1, cue: 1, alt: "Paused capture" },
+    ]);
+    expect(animation.isError).not.toBeTruthy();
+    await expect.poll(() => pixel(preview)).toBeGreaterThan(180);
+    await page.waitForTimeout(500);
+    await expect(film).toHaveAttribute("data-playing", "false");
+    expect(await pixel(preview)).toBeGreaterThan(180);
     expect(speechCalls).toBe(1);
     await film.getByRole("button", { name: "Play", exact: true }).click();
     await expect(film).toHaveAttribute("data-audio", "captions");
+    await expect.poll(() => pixel(preview)).toBeLessThan(-180);
     await film.getByRole("button", { name: /Show code/ }).click();
     await expect(
       reader.locator(".cm-tour-focus").filter({ hasText: "return 3" }),
@@ -331,6 +442,9 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     await reader.getByRole("button", { name: "Making of" }).click();
     await expect(film).toHaveAttribute("data-playing", "true");
     await film.getByRole("button", { name: "Pause" }).click();
+    await expect.poll(() => pixel(preview)).toBeLessThan(-180);
+    await attach([]);
+    await expect(film.locator(".current")).toHaveText(/Worker/);
     await film.getByRole("button", { name: "Next", exact: true }).click();
     await film.getByRole("button", { name: /Show code/ }).click();
     await expect(
@@ -338,7 +452,120 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     ).toBeVisible();
     await reader.getByRole("button", { name: "Making of" }).click();
     await film.getByRole("button", { name: /02 · Look/ }).click();
-    await expect(film.locator("pre")).toContainText("return 2");
+    const insert = film.locator('.mo-art[aria-hidden="false"] .mo-code');
+    await expect(insert.locator("pre")).toContainText("return 2");
+    await expect(insert.locator(".mo-key")).toHaveAttribute("data-line", "2");
+    await expect(insert.locator(".mo-context")).toHaveCount(2);
+    await expect(insert.locator(".mo-file")).toContainText("value.ts");
+    await film.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(insert.locator(".mo-key")).toHaveCount(2);
+    await expect(insert.locator(".mo-key").last()).toContainText("return 3");
+    await expect(insert.locator(".mo-file")).toContainText("worker.ts");
+    await film.getByRole("button", { name: "Previous", exact: true }).click();
+    await expect(insert.locator(".mo-key")).toContainText("return 2");
+    await film.getByRole("button", { name: /03 · Choose/ }).click();
+    const canvas = film.locator("canvas");
+    const frame = () =>
+      canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+    await expect(canvas).toBeVisible();
+    await expect(film.locator(".mo-rank")).toHaveCount(2);
+    await film.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(film.locator("[data-node][aria-current]")).toContainText(
+      "Retry",
+    );
+    const parent = film.locator('[data-node="1"]');
+    await expect(parent).toHaveAttribute("aria-flowto", /-2 .*?-3$/);
+    const start = await frame();
+    await film.getByRole("button", { name: "Mute", exact: true }).click();
+    await film.getByRole("button", { name: "Play", exact: true }).click();
+    await expect.poll(frame).not.toBe(start);
+    await film.getByRole("button", { name: "Pause" }).click();
+    const paused = await frame();
+    await film.getByRole("button", { name: /Show code/ }).click();
+    await expect(
+      reader.locator(".cm-tour-focus").filter({ hasText: "return 3" }),
+    ).toBeVisible();
+    await reader.getByRole("button", { name: "Making of" }).click();
+    await expect.poll(frame).toBe(paused);
+    await film.getByRole("button", { name: /04 · Time/ }).click();
+    const stripColors = () =>
+      canvas.evaluate((el: HTMLCanvasElement) => {
+        const ctx = el.getContext("2d")!;
+        return [0.7, 0.8].map((x) =>
+          Array.from(ctx.getImageData(el.width * x, el.height / 2, 1, 1).data),
+        );
+      });
+    await expect.poll(stripColors).toEqual([
+      [146, 185, 234, 255],
+      [expect.any(Number), expect.any(Number), expect.any(Number), 64],
+    ]);
+    await film.getByRole("button", { name: "Next", exact: true }).click();
+    await expect.poll(stripColors).toEqual([
+      [146, 185, 234, 255],
+      [88, 209, 197, 255],
+    ]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await film.getByRole("button", { name: /03 · Choose/ }).click();
+    await film.getByRole("button", { name: "Next", exact: true }).click();
+    const reduced = await frame();
+    await film.getByRole("button", { name: "Play", exact: true }).click();
+    await expect
+      .poll(() =>
+        film
+          .locator(".mo-strip [aria-current] span")
+          .evaluate((el) => parseFloat((el as HTMLElement).style.width)),
+      )
+      .toBeGreaterThan(5);
+    expect(await frame()).toBe(reduced);
+    await film.getByRole("button", { name: "Pause" }).click();
+    const resizeFrame = (width: number) =>
+      page
+        .locator("iframe")
+        .evaluate((el, w) => (el.style.width = w + "px"), width);
+    await resizeFrame(330);
+    await expect
+      .poll(() => canvas.evaluate((el) => el.clientWidth))
+      .toBeLessThan(330);
+    await expect(film.locator("[aria-current][data-node]")).toContainText(
+      "Retry",
+    );
+    await resizeFrame(660);
+    await expect.poll(frame).toBe(reduced);
+    await film.getByRole("button", { name: /02 · Look/ }).click();
+    await expect(insert.locator(".mo-key i")).toHaveCSS("transform", "none");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    // Record a real transition without requiring a test click inside the short dissolve.
+    await film.evaluate((el) => {
+      const state = { fade: false, sweep: false, back: false };
+      (el as any).transitions = state;
+      const observer = new MutationObserver(() => {
+        const out = el.querySelector(".mo-outgoing");
+        if (out?.querySelector(".mo-selection")) state.fade = true;
+        const mark = el.querySelector<HTMLElement>(
+          '.mo-art[aria-hidden="false"] .mo-key i',
+        );
+        if (mark && /^scaleX\(0\./.test(mark.style.transform))
+          state.sweep = true;
+        if (out?.querySelector(".mo-code")) {
+          state.back = true;
+          observer.disconnect();
+        }
+      });
+      observer.observe(el, {
+        subtree: true,
+        attributes: true,
+        childList: true,
+      });
+    });
+    await film.getByRole("button", { name: "Previous", exact: true }).click();
+    await film.getByRole("button", { name: "Play", exact: true }).click();
+    await expect
+      .poll(() => film.evaluate((el) => (el as any).transitions), {
+        timeout: 15000,
+      })
+      .toEqual({ fade: true, sweep: true, back: true });
+    await film.getByRole("button", { name: "Pause" }).click();
+    await film.getByRole("button", { name: /02 · Look/ }).click();
     await film.getByRole("button", { name: "Skip to tour" }).click();
     await expect(
       reader.getByLabel("Change map", { exact: true }),

@@ -26,6 +26,8 @@ try {
   const tools = await client.listTools();
   for (const name of [
     "tour_publish",
+    "tour_attach_media",
+    "tour_media",
     "tour_narrate",
     "tour_voice_settings",
     "tour_open",

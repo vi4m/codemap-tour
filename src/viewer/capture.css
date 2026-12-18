@@ -1,0 +1,81 @@
+.mo-capture {
+  margin: 0 auto;
+  width: 100%;
+}
+.mo-capture.loading {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+  color: #b9c9dd;
+  background: #142639;
+  border-radius: 12px;
+}
+.mo .mo-enlarge {
+  display: block;
+  width: 100%;
+  margin: auto;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #0a1320;
+}
+.mo-enlarge img,
+.mo-enlarge canvas {
+  display: block;
+  width: 100%;
+  max-height: 46dvh;
+  object-fit: contain;
+}
+.mo-enlarge span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  bottom: 7px;
+  right: 7px;
+  border-radius: 7px;
+  min-width: 30px;
+  min-height: 30px;
+  background: #0a1320da;
+  color: #fff;
+}
+.mo .mo-expanded {
+  box-sizing: border-box;
+  padding: 8px 12px 12px;
+  width: 97vw;
+  max-width: 97vw;
+  max-height: 95dvh;
+  color: #d4e4f6;
+  background: #0e1929;
+  border: 1px solid #475b75;
+  border-radius: 16px;
+}
+.mo-expanded::backdrop {
+  background: #050a14ce;
+}
+.mo .mo-expanded button {
+  margin-left: auto;
+}
+.mo-expanded img,
+.mo-expanded canvas {
+  display: block;
+  margin: auto;
+  max-height: 72dvh;
+  width: 100%;
+  object-fit: contain;
+}
+.mo .mo-expanded p {
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 10px auto 0;
+}
+.mo-clip-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mo-clip-controls input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--gold);
+}
