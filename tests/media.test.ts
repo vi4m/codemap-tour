@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { writeFile, symlink, unlink } from "node:fs/promises";
 import { fixture } from "./helpers";
-import { MovieMedia } from "../src/server/media";
+import { MovieMedia, mediaInput } from "../src/server/media";
 import { TourSession } from "../src/server/snapshots";
 
 test("cue media stays local, survives source cleanup, and follows only its original cue", async (t) => {
@@ -42,6 +42,17 @@ test("cue media stays local, survives source cleanup, and follows only its origi
   const file = { scene: 1, cue: 1, path: "test.mp4", alt: "A menu opens." };
   const args = { tourId: tour.review.id, files: [file] };
   await writeFile(join(f.repo, file.path), bytes);
+  for (const width of [0, -1, 0.95]) {
+    assert.equal(
+      mediaInput.safeParse({
+        ...args,
+        files: [
+          { ...file, annotations: [{ x: 0.1, y: 0.3, width, height: 0.1 }] },
+        ],
+      }).success,
+      false,
+    );
+  }
   const [capture] = await store.attach(tour, args);
   assert.equal(capture.type, "video/mp4");
   assert.equal(JSON.stringify(store.list(tour)).includes("data:"), false);

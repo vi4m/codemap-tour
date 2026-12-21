@@ -14,7 +14,7 @@ import type { TourView } from "./server/snapshots";
 import "./widget.css";
 
 const app = new App(
-  { name: "Code Tour", version: "0.7.2" },
+  { name: "Code Tour", version: "0.8.0" },
   { availableDisplayModes: ["inline", "fullscreen"] },
   { autoResize: false },
 );

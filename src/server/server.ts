@@ -22,8 +22,8 @@ import { lineNoteInputSchema } from "../shared/code-comments";
 import { tourInputSchema, tourNotesSchema } from "./snapshots";
 import { ConversationTours } from "./conversations";
 
-const resourceUri = "ui://codemap-tour/reader-v0.7.2.html";
-const server = new McpServer({ name: "codemap-tour", version: "0.7.2" });
+const resourceUri = "ui://codemap-tour/reader-v0.8.0.html";
+const server = new McpServer({ name: "codemap-tour", version: "0.8.0" });
 const dataDir = path.resolve(
   process.env.CODEMAP_TOUR_DATA_DIR || path.join(homedir(), ".codemap-tour"),
 );
@@ -169,7 +169,7 @@ server.registerTool(
   {
     title: "Attach application captures",
     description:
-      "Replace the complete set of Making of screenshots or short recordings for this tour. Files must be repository-relative PNG/JPEG/WebP/MP4/WebM files. Each 1-based scene and cue accepts one file with alt text. Pass [] to clear. Inspect captures for private data first.",
+      "Replace the complete set of Making of screenshots or short recordings for this tour. Files must be repository-relative PNG/JPEG/WebP/MP4/WebM files. Each 1-based scene and cue accepts one file with alt text. For still images add annotations [{x,y,width,height,label?}] as fractions of the original image from the top left. Pass [] to clear. Inspect captures for private data first.",
     inputSchema: mediaInput,
     annotations: { ...local, readOnlyHint: false },
   },

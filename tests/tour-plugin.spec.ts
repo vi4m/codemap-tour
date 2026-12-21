@@ -355,16 +355,62 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     expect(
       (
         await attach([
-          { path: "capture.png", scene: 1, cue: 1, alt: "Example table" },
+          {
+            path: "capture.png",
+            scene: 1,
+            cue: 1,
+            alt: "Example table",
+            annotations: [
+              { x: 0.1, y: 0.4, width: 0.8, height: 0.1, label: "SID 18432" },
+            ],
+          },
         ])
       ).isError,
     ).not.toBeTruthy();
     await expect(film.locator(".mo-enlarge img")).toBeVisible();
+    await expect(film.locator(".mo-row-mark")).toHaveText("SID 18432");
     await film.getByRole("button", { name: "Expand application view" }).click();
+    const marked = reader.getByRole("dialog").locator(".mo-row-mark");
+    await expect(marked).toBeVisible();
+    const offset = await marked.evaluate((el) => {
+      const image = el
+        .parentElement!.querySelector("img")!
+        .getBoundingClientRect();
+      return (
+        (el.getBoundingClientRect().top +
+          el.getBoundingClientRect().height / 2 -
+          image.top) /
+        image.height
+      );
+    });
+    expect(offset).toBeCloseTo(0.45, 2);
     await expect(
       reader.getByRole("dialog").getByRole("img", { name: "Example table" }),
     ).toBeVisible();
     await reader.getByRole("button", { name: "Close preview" }).click();
+
+    // A screenshot follows the film clock through expansion and the next cue.
+    await film.getByRole("button", { name: "Mute", exact: true }).click();
+    await film.locator(".mo-play").click();
+    await film.locator(".mo-enlarge").first().click();
+    await expect(film).toHaveAttribute("data-playing", "true");
+    const expandedFilm = film.getByRole("dialog");
+    await expandedFilm
+      .getByRole("button", { name: "Next", exact: true })
+      .click();
+    await expect(expandedFilm.locator("output")).toHaveText(/^2 /);
+    await expect(film).toHaveAttribute("data-playing", "true");
+    await expandedFilm.locator(".mo-play").click();
+    await expect(film).toHaveAttribute("data-playing", "false");
+    await expandedFilm
+      .getByRole("button", { name: "Previous", exact: true })
+      .click();
+    await expandedFilm.locator(".mo-play").click();
+    await expandedFilm.getByRole("button", { name: "Close preview" }).click();
+    await expect(film).toHaveAttribute("data-playing", "true");
+    await film.locator(".mo-play").click();
+    await film.locator(".mo-strip button").first().click();
+    await film.getByRole("button", { name: "Mute", exact: true }).click();
 
     // Two seconds of VP8, first red then blue. Seek while the narration is paused.
     await writeFile(

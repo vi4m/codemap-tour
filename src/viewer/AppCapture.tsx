@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Maximize2, Pause, Play, X } from "lucide-react";
+import { Maximize2, Pause, Play } from "lucide-react";
 import type { Capture } from "../server/media";
 import type { api } from "./api";
 import { videoFrames, webpFrames, type Frames } from "./capture-frames";
@@ -51,12 +51,66 @@ async function load(
   });
 }
 
+function MarkedImage({
+  capture,
+  src,
+  full,
+  fail,
+}: {
+  capture: Capture;
+  src: string;
+  full: boolean;
+  fail: () => void;
+}) {
+  const [ratio, setRatio] = useState(0);
+  const marks = capture.annotations ?? [];
+  const labels = marks
+    .map((r) => r.label)
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <div
+      className="mo-image-plane"
+      style={{
+        width: ratio ? `min(100%, ${ratio * (full ? 72 : 46)}dvh)` : "100%",
+      }}
+    >
+      <img
+        src={src}
+        alt={[capture.alt, labels].filter(Boolean).join(" · ")}
+        onError={fail}
+        onLoad={({ currentTarget: img }) =>
+          setRatio(img.naturalWidth / img.naturalHeight)
+        }
+      />
+      {ratio > 0 &&
+        marks.map((r, i) => (
+          <div
+            key={i}
+            aria-hidden="true"
+            className="mo-row-mark"
+            style={{
+              left: r.x * 100 + "%",
+              top: r.y * 100 + "%",
+              width: r.width * 100 + "%",
+              height: r.height * 100 + "%",
+            }}
+          >
+            {r.label && <b className={r.y < 0.15 ? "below" : ""}>{r.label}</b>}
+          </div>
+        ))}
+    </div>
+  );
+}
+
 export function AppCapture({
   capture,
   request,
   fraction,
   pl,
   fallback,
+  expanded,
+  running,
   onExpand,
 }: {
   capture: Capture;
@@ -64,19 +118,19 @@ export function AppCapture({
   fraction: number;
   pl: boolean;
   fallback: ReactNode;
+  expanded: boolean;
+  running: boolean;
   onExpand: () => void;
 }) {
   const [media, setMedia] = useState<Frames | string>();
   const [error, setError] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [retry, setRetry] = useState(0);
   const small = useRef<HTMLCanvasElement>(null);
   const large = useRef<HTMLCanvasElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const frames = typeof media === "object" ? media : null;
-  const progress = expanded ? position : fraction;
+  const progress = expanded && !running ? position : fraction;
 
   useEffect(() => {
     const abort = new AbortController();
@@ -97,10 +151,11 @@ export function AppCapture({
   }, [capture.hash, request, retry]);
 
   useEffect(() => {
-    if (expanded) dialog.current?.showModal();
-  }, [expanded]);
+    if (!expanded || running) setPlaying(false);
+    if (expanded && !running) setPosition(fraction);
+  }, [expanded, running, fraction]);
   useEffect(() => {
-    if (!playing || !frames || !expanded) return;
+    if (running || !playing || !frames || !expanded) return;
     let last = performance.now(),
       raf = 0;
     function step(now: number) {
@@ -111,7 +166,7 @@ export function AppCapture({
     }
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [playing, expanded, frames]);
+  }, [playing, expanded, frames, running]);
   useEffect(() => {
     if (position >= 1) setPlaying(false);
   }, [position]);
@@ -160,7 +215,6 @@ export function AppCapture({
         <button
           onClick={() => {
             setPlaying(false);
-            setExpanded(false);
             setMedia(undefined);
             setError(false);
             setRetry((v) => v + 1);
@@ -178,44 +232,35 @@ export function AppCapture({
     );
   const surface = (full: boolean) =>
     typeof media === "string" ? (
-      <img src={media} alt={capture.alt} onError={() => setError(true)} />
+      <MarkedImage
+        key={capture.hash}
+        src={media}
+        capture={capture}
+        full={full}
+        fail={() => setError(true)}
+      />
     ) : (
       <canvas ref={full ? large : small} role="img" aria-label={capture.alt} />
     );
   return (
     <div className="mo-capture">
-      <button
-        className="mo-enlarge"
-        aria-label={pl ? "Powiększ widok aplikacji" : "Expand application view"}
-        onClick={() => {
-          onExpand();
-          setPosition(fraction);
-          setExpanded(true);
-        }}
-      >
-        {surface(false)}
-        <span>
-          <Maximize2 size={16} />
-        </span>
-      </button>
-      {expanded && (
-        <dialog
-          onClose={() => {
-            setPlaying(false);
-            setExpanded(false);
-          }}
-          ref={dialog}
-          onKeyDown={(e) => e.stopPropagation()}
-          className="mo-expanded"
+      {!expanded ? (
+        <button
+          className="mo-enlarge"
+          aria-label={
+            pl ? "Powiększ widok aplikacji" : "Expand application view"
+          }
+          onClick={onExpand}
         >
-          <button
-            onClick={() => dialog.current?.close()}
-            aria-label={pl ? "Zamknij podgląd" : "Close preview"}
-          >
-            <X size={20} />
-          </button>
+          {surface(false)}
+          <span>
+            <Maximize2 size={16} />
+          </span>
+        </button>
+      ) : (
+        <>
           {surface(true)}
-          {frames && (
+          {frames && !running && (
             <div className="mo-clip-controls">
               <button
                 aria-label={
@@ -246,7 +291,7 @@ export function AppCapture({
             </div>
           )}
           <p>{capture.alt}</p>
-        </dialog>
+        </>
       )}
     </div>
   );

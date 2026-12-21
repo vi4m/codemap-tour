@@ -23,15 +23,21 @@ codex plugin marketplace upgrade codemap-tour
 
 Install the updated plugin through Codex and restart the desktop app to replace an already running backend.
 
-## Making of · 0.7.2
+## Making of · 0.8.0
 
 Ask the Code Tour skill for a PR walkthrough in your language. On nontrivial changes the skill adds an animated introduction. It chooses how to show each problem, writes captions, and connects every sentence to a captured fragment. A click on **Play** starts local narration. **Show code** pauses at the current sentence and opens its exact side and fragment. **Making of** returns to the same point. Use the scene titles and segments to replay individual parts. Existing tours without a movie still open in the reader.
 
-The skill authors the story when Codex prepares the tour. Installing the plugin does not watch GitHub or retroactively generate stories. Ask the skill to add Making of to a saved tour to use its existing sources. See the [authoring guide](plugins/codemap-tour/skills/code-tour/SKILL.md) for all nine visual types and the one-based cue format.
+The skill authors the story when Codex prepares the tour. Installing the plugin does not watch GitHub or retroactively generate stories. Ask the skill to add Making of to a saved tour to use its existing sources. See the [authoring guide](plugins/codemap-tour/skills/code-tour/references/author.md) for all nine visual types and the one-based cue format.
+
+### Guided testing and annotated screenshots
+
+The narrator introduces tests in four parts covering the purpose, method, setup and expected behavior. Verified results can follow as a separate paragraph. Codex delegates preparation to a separate worker when available and publishes from the original conversation.
+
+To highlight a row during a cue, include `annotations: [{x: 0.05, y: 0.4, width: 0.9, height: 0.08, label: "Selected row"}]` on its screenshot in `tour_attach_media`. Coordinates are fractions of the image from the top left. Use up to six rectangles per image.
 
 ### Show the application
 
-**Making of** can replace a schematic cue with a screenshot or silent recording of the application. Opening the player or selecting a scene shows a still first frame until you press **Play**. Click the capture to pause and inspect it at a larger size. The movie clock drives the clip, including after a jump back from code. The reader draws clips on a canvas and uses the narration clock for animated WebP. The expanded player has an independent timeline. For hosts without video decoding, use animated WebP or a screenshot. The underlying diagram remains available if decoding fails.
+**Making of** can replace a schematic cue with a screenshot or silent recording of the application. Opening the player or selecting a scene shows a still first frame until you press **Play**. Click a capture to expand the film without interrupting narration. The player stays expanded across cues. Press Escape or close the preview to return. The movie clock drives the clip, including after a jump back from code. The reader draws clips on a canvas and uses the narration clock for animated WebP. Pause narration to scrub an expanded clip independently. For hosts without video decoding, use animated WebP or a screenshot. The underlying diagram remains available if decoding fails.
 
 After publishing a movie, call `tour_attach_media` with its `tourId` and a complete list such as `files: [{scene: 1, cue: 2, path: "test-results/menu.mp4", alt: "The row menu opens"}]`. Use repository-relative PNG, JPEG, WebP, MP4 or WebM files (6 MiB each, 24 MiB total). Both indexes start at one. Use synthetic data and inspect the capture before attaching. Only descriptions and file metadata travel with normal tour state. The local reader fetches the media in chunks. Updating the cue or changing its source hides a stale attachment. Use an empty list to detach everything. Local copies remain under the data directory in `media/<tourId>` until removed.
 

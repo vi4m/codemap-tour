@@ -11,9 +11,25 @@ const position = {
   cue: z.number().int().min(1).max(6),
 };
 const hex = z.string().regex(/^[0-9a-f]{64}$/);
+// Fractions of the original image, independent of the panel size.
+const fraction = z.number().min(0).max(1);
+const annotation = z
+  .object({
+    x: fraction,
+    y: fraction,
+    width: fraction.positive(),
+    height: fraction.positive(),
+    label: z.string().trim().min(1).max(64).optional(),
+  })
+  .strict()
+  .refine(
+    (r) => r.x + r.width <= 1 && r.y + r.height <= 1,
+    "Annotation must fit inside the image",
+  );
 const input = z
   .object({
     ...position,
+    annotations: z.array(annotation).max(6).optional(),
     path: z.string().min(1).max(2000),
     alt: z.string().trim().min(1).max(240),
   })
@@ -30,20 +46,18 @@ export const mediaRequest = z
   })
   .strict();
 const maxBytes = 6 * 1024 * 1024;
-const item = input
-  .omit({ path: true })
-  .extend({
-    hash: hex,
-    binding: hex,
-    size: z.number().int().positive().max(maxBytes),
-    type: z.enum([
-      "image/png",
-      "image/jpeg",
-      "image/webp",
-      "video/mp4",
-      "video/webm",
-    ]),
-  });
+const item = input.omit({ path: true }).extend({
+  hash: hex,
+  binding: hex,
+  size: z.number().int().positive().max(maxBytes),
+  type: z.enum([
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "video/mp4",
+    "video/webm",
+  ]),
+});
 export type Capture = z.infer<typeof item>;
 const digest = (bytes: Buffer | string) =>
   createHash("sha256").update(bytes).digest("hex");
@@ -131,11 +145,14 @@ export class MovieMedia {
       total += bytes.length;
       if (total > 24 * 1024 * 1024) throw Error("Movie media exceeds 24 MiB.");
       const type = mediaType(entry.path, bytes);
+      if (entry.annotations?.length && type.startsWith("video/"))
+        throw Error("Use a screenshot for annotated cues.");
       const hash = digest(bytes);
       files.push({
         scene,
         cue,
         alt,
+        ...(entry.annotations ? { annotations: entry.annotations } : {}),
         type,
         hash,
         binding: ref,

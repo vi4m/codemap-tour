@@ -16,6 +16,7 @@ import {
   Volume2,
   VolumeX,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
 import {
   cueSource,
@@ -163,6 +164,13 @@ export function MakingOf({
     "ready" | "loading" | "voice" | "captions"
   >("ready");
   const [crossfade, setCrossfade] = useState(false);
+  // Expansion belongs to the film, so changing cue never pauses or closes it.
+  const [expanded, setExpanded] = useState(false);
+  const closePreview = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!visible) setExpanded(false);
+    else if (expanded) closePreview.current?.focus({ preventScroll: true });
+  }, [expanded, visible]);
   const [fraction, setFraction] = useState(0);
   const [restart, setRestart] = useState(0);
   const strip = useRef<HTMLElement>(null);
@@ -349,250 +357,277 @@ export function MakingOf({
       data-audio={status}
       data-playing={running}
     >
-      <header>
-        <strong>
-          <Clapperboard size={17} />
-          Making of
-        </strong>
-        {settings && model && choice && (
+      <div
+        className={expanded ? "mo-expanded" : "mo-inline"}
+        role={expanded ? "dialog" : undefined}
+        aria-label={
+          expanded ? (pl ? "Powiększony film" : "Expanded film") : undefined
+        }
+        onKeyDown={(event) => {
+          if (expanded && event.key === "Escape") {
+            event.stopPropagation();
+            setExpanded(false);
+          }
+        }}
+      >
+        {expanded && (
           <button
-            className="mv-open"
-            aria-label={pl ? "Wybierz głos" : "Choose voice"}
-            title={model.name + " · " + voiceName(choice.voice, pl)}
-            onClick={configure}
+            className="mo-collapse"
+            ref={closePreview}
+            onClick={() => setExpanded(false)}
+            aria-label={pl ? "Zamknij podgląd" : "Close preview"}
           >
-            <SlidersHorizontal size={15} />
-            <span>
-              {model.name} · {voiceName(choice.voice, pl)}
-            </span>
+            <X size={20} />
           </button>
         )}
-        <button
-          onClick={() => {
-            setRunning(false);
-            exit();
-          }}
-        >
-          {pl ? "Czytaj kod" : "Skip to tour"} <ChevronRight size={16} />
-        </button>
-      </header>
-      {picker && settings && visible && (
-        <VoicePicker
-          settings={settings}
-          language={movie.language}
-          onChoose={preferences}
-          request={request}
-          onClose={() => setPicker(false)}
-          onListen={() => {
-            prepare();
-            jump(index);
-            setMuted(false);
-            setFailed(undefined);
-            setPicker(false);
-            setPreview(true);
-            setRunning(true);
-          }}
-        />
-      )}
-      <div className="mo-body">
-        <div className="mo-stage">
-          {layers.map((i) => {
-            const frame = shots[i],
-              visual = frame.scene.visual;
-            const capture = captureAt(i);
-            const outgoing = i < index,
-              upcoming = i > index;
-            const opacity = outgoing ? 1 - blend : blend;
-            const reveal =
-              outgoing || (!running && fraction === 0)
-                ? 1
-                : Math.max(
-                    0,
-                    Math.min(1, (fraction - (crossfade ? 0.05 : 0)) * 5),
-                  );
-            return (
-              <div
-                key={
-                  capture
-                    ? "capture-" + i + "-" + capture.hash
-                    : visual === "code"
-                      ? "insert-" + i
-                      : frame.sceneIndex
-                }
-                className={"mo-art" + (outgoing ? " mo-outgoing" : "")}
-                hidden={upcoming}
-                aria-hidden={i !== index}
-                style={
-                  blend < 1
-                    ? {
-                        opacity,
-                        transform:
-                          "translateY(" +
-                          (1 - opacity) * (outgoing ? -12 : 12) +
-                          "px)",
-                      }
-                    : undefined
-                }
-              >
-                <small>{movie.title}</small>
-                <h2>{frame.scene.title}</h2>
-                {capture ? (
-                  <AppCapture
-                    capture={capture}
-                    request={request}
-                    fraction={upcoming ? 0 : outgoing ? 1 : fraction}
-                    pl={pl}
-                    onExpand={() => setRunning(false)}
-                    fallback={<Diagram shot={frame} />}
-                  />
-                ) : visual === "code" ? (
-                  <CodeInsert
-                    scenario={scenario}
-                    cue={frame.cue}
-                    request={request}
-                    idea={frame.scene.items[frame.cue.focus - 1]}
-                    progress={reveal}
-                    pl={pl}
-                    visible={!upcoming && visible}
-                  />
-                ) : visual === "canvas" ? (
-                  <CanvasScene
-                    scene={frame.scene}
-                    cueIndex={frame.cueIndex}
-                    fraction={outgoing ? 1 : fraction}
-                  />
-                ) : (
-                  <Diagram shot={frame} />
-                )}
-              </div>
-            );
-          })}
-        </div>
-        <div className="mo-sub" aria-live="polite">
-          {cue.text}
-        </div>
-        <button
-          className="mo-source"
-          onClick={() => inspect(cue)}
-          title={ref.path}
-        >
-          <CodeXml size={17} />
-          <b>{pl ? "Pokaż kod" : "Show code"}</b>
-          <span>
-            {ref.path.split("/").at(-1)} · L{ref.startLine}–{ref.endLine}
-          </span>
-        </button>
-      </div>
-      <footer>
-        {failed && !muted ? (
-          <div role="status" className="mv-msg">
-            {progressLabel(failed, pl)}
+        <header>
+          <strong>
+            <Clapperboard size={17} />
+            Making of
+          </strong>
+          {settings && model && choice && (
             <button
-              onClick={() => {
-                prepare();
-                setFailed(undefined);
-                jump(index);
-                setRunning(true);
-              }}
+              className="mv-open"
+              aria-label={pl ? "Wybierz głos" : "Choose voice"}
+              title={model.name + " · " + voiceName(choice.voice, pl)}
+              onClick={configure}
             >
-              {pl ? "Ponów" : "Retry"}
+              <SlidersHorizontal size={15} />
+              <span>
+                {model.name} · {voiceName(choice.voice, pl)}
+              </span>
             </button>
-          </div>
-        ) : running && progress && status === "loading" ? (
-          <div className="mv-msg" role="status">
-            {progressLabel(progress, pl)}
-          </div>
-        ) : !muted && model?.mb && !model.installed && !running ? (
-          <div className="mv-msg">
-            {model.name} · {model.mb} MB{" "}
-            {pl
-              ? "+ biblioteki przy pierwszym użyciu"
-              : "+ runtime on first use"}
-            {model.nonCommercial ? " · CC BY-NC 4.0" : ""}
-          </div>
-        ) : null}
-        <div className="mo-strip">
-          {shots.map((s, i) => (
-            <button
-              key={i}
-              title={s.cue.text}
-              aria-label={s.cue.text}
-              aria-current={i === index ? "step" : undefined}
-              onClick={() => jump(i)}
-            >
-              <span
-                style={{
-                  width:
-                    (i < index ? 100 : i === index ? fraction * 100 : 0) + "%",
-                }}
-              />
-            </button>
-          ))}
-        </div>
-        <div className="mo-controls">
+          )}
           <button
-            className="mo-play"
-            title={playLabel}
-            aria-label={playLabel}
-            onClick={toggle}
-          >
-            {finished ? <RotateCcw /> : running ? <Pause /> : <Play />}
-          </button>
-          <button
-            disabled={!index}
-            aria-label={pl ? "Wstecz" : "Previous"}
-            onClick={() => jump(index - 1)}
-          >
-            <ChevronLeft />
-          </button>
-          <output>
-            {index + 1} / {shots.length}
-          </output>
-          <button
-            disabled={index === shots.length - 1}
-            aria-label={pl ? "Dalej" : "Next"}
-            onClick={() => jump(index + 1)}
-          >
-            <ChevronRight />
-          </button>
-          <small>
-            {running && status === "loading"
-              ? pl
-                ? "Ładowanie…"
-                : "Loading…"
-              : muted || status === "captions"
-                ? pl
-                  ? "Napisy"
-                  : "Captions"
-                : pl
-                  ? "Głos lokalny"
-                  : "Local voice"}
-          </small>
-          <button
-            aria-pressed={muted}
-            aria-label={pl ? "Wycisz" : "Mute"}
             onClick={() => {
-              if (muted) prepare();
-              setMuted(!muted);
+              setRunning(false);
+              exit();
             }}
           >
-            {muted ? <VolumeX /> : <Volume2 />}
+            {pl ? "Czytaj kod" : "Skip to tour"} <ChevronRight size={16} />
+          </button>
+        </header>
+        {picker && settings && visible && (
+          <VoicePicker
+            settings={settings}
+            language={movie.language}
+            onChoose={preferences}
+            request={request}
+            onClose={() => setPicker(false)}
+            onListen={() => {
+              prepare();
+              jump(index);
+              setMuted(false);
+              setFailed(undefined);
+              setPicker(false);
+              setPreview(true);
+              setRunning(true);
+            }}
+          />
+        )}
+        <div className="mo-body">
+          <div className="mo-stage">
+            {layers.map((i) => {
+              const frame = shots[i],
+                visual = frame.scene.visual;
+              const capture = captureAt(i);
+              const outgoing = i < index,
+                upcoming = i > index;
+              const opacity = outgoing ? 1 - blend : blend;
+              const reveal =
+                outgoing || (!running && fraction === 0)
+                  ? 1
+                  : Math.max(
+                      0,
+                      Math.min(1, (fraction - (crossfade ? 0.05 : 0)) * 5),
+                    );
+              return (
+                <div
+                  key={
+                    capture
+                      ? "capture-" + i + "-" + capture.hash
+                      : visual === "code"
+                        ? "insert-" + i
+                        : frame.sceneIndex
+                  }
+                  className={"mo-art" + (outgoing ? " mo-outgoing" : "")}
+                  hidden={upcoming}
+                  aria-hidden={i !== index}
+                  style={
+                    blend < 1
+                      ? {
+                          opacity,
+                          transform:
+                            "translateY(" +
+                            (1 - opacity) * (outgoing ? -12 : 12) +
+                            "px)",
+                        }
+                      : undefined
+                  }
+                >
+                  <small>{movie.title}</small>
+                  <h2>{frame.scene.title}</h2>
+                  {capture ? (
+                    <AppCapture
+                      capture={capture}
+                      request={request}
+                      fraction={upcoming ? 0 : outgoing ? 1 : fraction}
+                      pl={pl}
+                      expanded={expanded && i === index}
+                      running={running}
+                      onExpand={() => setExpanded(true)}
+                      fallback={<Diagram shot={frame} />}
+                    />
+                  ) : visual === "code" ? (
+                    <CodeInsert
+                      scenario={scenario}
+                      cue={frame.cue}
+                      request={request}
+                      idea={frame.scene.items[frame.cue.focus - 1]}
+                      progress={reveal}
+                      pl={pl}
+                      visible={!upcoming && visible}
+                    />
+                  ) : visual === "canvas" ? (
+                    <CanvasScene
+                      scene={frame.scene}
+                      cueIndex={frame.cueIndex}
+                      fraction={outgoing ? 1 : fraction}
+                    />
+                  ) : (
+                    <Diagram shot={frame} />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <div className="mo-sub" aria-live="polite">
+            {cue.text}
+          </div>
+          <button
+            className="mo-source"
+            onClick={() => inspect(cue)}
+            title={ref.path}
+          >
+            <CodeXml size={17} />
+            <b>{pl ? "Pokaż kod" : "Show code"}</b>
+            <span>
+              {ref.path.split("/").at(-1)} · L{ref.startLine}–{ref.endLine}
+            </span>
           </button>
         </div>
-        <nav ref={strip} aria-label={pl ? "Sceny" : "Scenes"}>
-          {movie.scenes.map((s, i) => (
+        <footer>
+          {failed && !muted ? (
+            <div role="status" className="mv-msg">
+              {progressLabel(failed, pl)}
+              <button
+                onClick={() => {
+                  prepare();
+                  setFailed(undefined);
+                  jump(index);
+                  setRunning(true);
+                }}
+              >
+                {pl ? "Ponów" : "Retry"}
+              </button>
+            </div>
+          ) : running && progress && status === "loading" ? (
+            <div className="mv-msg" role="status">
+              {progressLabel(progress, pl)}
+            </div>
+          ) : !muted && model?.mb && !model.installed && !running ? (
+            <div className="mv-msg">
+              {model.name} · {model.mb} MB{" "}
+              {pl
+                ? "+ biblioteki przy pierwszym użyciu"
+                : "+ runtime on first use"}
+              {model.nonCommercial ? " · CC BY-NC 4.0" : ""}
+            </div>
+          ) : null}
+          <div className="mo-strip">
+            {shots.map((s, i) => (
+              <button
+                key={i}
+                title={s.cue.text}
+                aria-label={s.cue.text}
+                aria-current={i === index ? "step" : undefined}
+                onClick={() => jump(i)}
+              >
+                <span
+                  style={{
+                    width:
+                      (i < index ? 100 : i === index ? fraction * 100 : 0) +
+                      "%",
+                  }}
+                />
+              </button>
+            ))}
+          </div>
+          <div className="mo-controls">
             <button
-              key={i}
-              aria-current={i === sceneIndex ? "step" : undefined}
-              onClick={() =>
-                jump(shots.findIndex((item) => item.sceneIndex === i))
-              }
+              className="mo-play"
+              title={playLabel}
+              aria-label={playLabel}
+              onClick={toggle}
             >
-              {String(i + 1).padStart(2, "0")} · {s.title}
+              {finished ? <RotateCcw /> : running ? <Pause /> : <Play />}
             </button>
-          ))}
-        </nav>
-      </footer>
+            <button
+              disabled={!index}
+              aria-label={pl ? "Wstecz" : "Previous"}
+              onClick={() => jump(index - 1)}
+            >
+              <ChevronLeft />
+            </button>
+            <output>
+              {index + 1} / {shots.length}
+            </output>
+            <button
+              disabled={index === shots.length - 1}
+              aria-label={pl ? "Dalej" : "Next"}
+              onClick={() => jump(index + 1)}
+            >
+              <ChevronRight />
+            </button>
+            <small>
+              {running && status === "loading"
+                ? pl
+                  ? "Ładowanie…"
+                  : "Loading…"
+                : muted || status === "captions"
+                  ? pl
+                    ? "Napisy"
+                    : "Captions"
+                  : pl
+                    ? "Głos lokalny"
+                    : "Local voice"}
+            </small>
+            <button
+              aria-pressed={muted}
+              aria-label={pl ? "Wycisz" : "Mute"}
+              onClick={() => {
+                if (muted) prepare();
+                setMuted(!muted);
+              }}
+            >
+              {muted ? <VolumeX /> : <Volume2 />}
+            </button>
+          </div>
+          <nav ref={strip} aria-label={pl ? "Sceny" : "Scenes"}>
+            {movie.scenes.map((s, i) => (
+              <button
+                key={i}
+                aria-current={i === sceneIndex ? "step" : undefined}
+                onClick={() =>
+                  jump(shots.findIndex((item) => item.sceneIndex === i))
+                }
+              >
+                {String(i + 1).padStart(2, "0")} · {s.title}
+              </button>
+            ))}
+          </nav>
+        </footer>
+      </div>
     </section>
   );
 }
