@@ -35,6 +35,7 @@ Include `makingOf` in `tour_publish` for every new PR or implementation tour wit
 | What happens over time? | timeline | Label events or supported retry windows. Use actual measured times only when available. |
 | What observable result changed? | compare | Exactly two items, label before and after explicitly. Cite the correct side for each. |
 | How can we tell it works? | checks | One assertion per item, in order. Cite the relevant test. Describe the expectation unless execution was observed. |
+| What will the reader see in the output? | remotion | Compare sample output cards or bring one result into focus. |
 | Which expression explains the result? | code | Show the decisive statement between the diagram and its consequence. Use the inline code rules below. |
 
 Supply `{title, language, scenes: [{title, visual, items, cues}]}`. Language uses a two-letter code such as `pl` or `en-US`. Use 1–10 scenes, 1–6 short item labels (64 characters each) and 1–6 cues per scene. A cue is `{text, focus, stop, side?, fragment?, selected?, highlight?}`. Text is one natural utterance of at most 240 characters. All indexes start at **1**. Focus indexes the scene items. Only selection and filter scenes take `selected`, an array of item indexes. Stop indexes the original code stops, excluding both introductions. Side defaults to after. Fragment indexes the citations on that side and defaults to 1. Cite an existing fragment on every cue, even in the opening. Use the exact same indexes when updating a tour.
@@ -56,6 +57,12 @@ Example for a tour whose first stop has two after citations:
   }]
 }
 ```
+
+### Remotion scenes
+
+Use Remotion when a reader benefits from seeing values or short output examples. Compare results with `visual: "remotion"` and `remotion: {layout: "cards"}`. Use `layout: "spotlight"` to show only the result named by the current cue's `focus`. Choose a different visual when an adjacent scene asks a different question.
+
+Optional `remotion.details` supplies one string of at most 120 characters per item. For example, with `items: ["Full", "Minimal"]`, use `details: ["Shows optional fields", "Keeps required sections"]`. Use plain text. Identify illustrative data in the narration and cite the source that explains the output.
 
 ### Show the actual interaction
 

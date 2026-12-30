@@ -22,8 +22,8 @@ import { lineNoteInputSchema } from "../shared/code-comments";
 import { tourInputSchema, tourNotesSchema } from "./snapshots";
 import { ConversationTours } from "./conversations";
 
-const resourceUri = "ui://codemap-tour/reader-v0.8.0.html";
-const server = new McpServer({ name: "codemap-tour", version: "0.8.0" });
+const resourceUri = "ui://codemap-tour/reader-v0.9.0.html";
+const server = new McpServer({ name: "codemap-tour", version: "0.9.0" });
 const dataDir = path.resolve(
   process.env.CODEMAP_TOUR_DATA_DIR || path.join(homedir(), ".codemap-tour"),
 );

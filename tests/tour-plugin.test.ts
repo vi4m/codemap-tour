@@ -256,7 +256,7 @@ test("the bundled MCP server advertises a native thread tab and serves a complet
   }
   assert.deepEqual(panel.inputSchema.properties, {});
   assert.ok(
-    config.mcpServers["codemap-tour"].args[0].endsWith("/0.8.0/server.mjs"),
+    config.mcpServers["codemap-tour"].args[0].endsWith("/0.9.0/server.mjs"),
   );
   const resource = await client.readResource({
     uri: (reader._meta?.ui as { resourceUri: string }).resourceUri,
@@ -915,6 +915,34 @@ test("Making of validates cue sources and scene geometry before changing the sav
     /fragment/,
   );
   assert.deepEqual(session.current(), published);
+
+  const motion = {
+    ...scene,
+    visual: "remotion",
+    remotion: { layout: "cards", details: ["First result", "Second result"] },
+    cues: [{ ...cue, selected: undefined }],
+  };
+  const updated = await session.publish({
+    ...draft,
+    makingOf: { ...makingOf, scenes: [motion] },
+  });
+  assert.deepEqual(
+    updated.scenario.makingOf?.scenes[0].remotion,
+    motion.remotion,
+  );
+  for (const invalid of [
+    { ...motion, remotion: undefined },
+    { ...motion, visual: "flow" },
+    { ...motion, remotion: { layout: "spotlight", details: ["Only one"] } },
+    { ...motion, remotion: { layout: "spotlight", component: "arbitrary" } },
+  ]) {
+    await assert.rejects(
+      session.publish({
+        ...draft,
+        makingOf: { ...makingOf, scenes: [invalid] },
+      }),
+    );
+  }
 });
 
 test("Making of stores declarative canvas scenes and rejects invalid geometry on edits", async (t) => {

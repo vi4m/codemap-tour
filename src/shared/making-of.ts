@@ -34,6 +34,20 @@ const canvasSchema = z
     "For canvas only. Use directed links between 1-based items for a diagram, or one positive weight per item for a proportional strip. Defaults to a chain.",
   );
 
+const remotionSchema = z
+  .object({
+    layout: z.enum(["cards", "spotlight"]),
+    details: z
+      .array(z.string().trim().min(1).max(120))
+      .min(1)
+      .max(6)
+      .optional(),
+  })
+  .strict()
+  .describe(
+    "For Remotion only. Choose a grid of cards or a spotlight on the active item. Optional details match items by position. Text only.",
+  );
+
 const sceneSchema = z
   .object({
     title: z.string().trim().min(1).max(90),
@@ -47,8 +61,10 @@ const sceneSchema = z
       "checks",
       "code",
       "canvas",
+      "remotion",
     ]),
     canvas: canvasSchema.optional(),
+    remotion: remotionSchema.optional(),
     items: z.array(z.string().trim().min(1).max(64)).min(1).max(6),
     cues: z.array(cueSchema).min(1).max(6),
   })
@@ -60,6 +76,15 @@ const sceneSchema = z
       error("A comparison needs exactly two items.");
     if (scene.canvas && scene.visual !== "canvas")
       error("Only canvas scenes take canvas settings.");
+    if ((scene.visual === "remotion") !== Boolean(scene.remotion))
+      error(
+        "Remotion scenes require Remotion settings, and only they take them.",
+      );
+    if (
+      scene.remotion?.details &&
+      scene.remotion.details.length !== scene.items.length
+    )
+      error("Give every Remotion item one detail.");
     const { links, weights } = scene.canvas ?? {};
     if (links && weights) error("Choose either links or weights for canvas.");
     if (weights && weights.length !== scene.items.length)

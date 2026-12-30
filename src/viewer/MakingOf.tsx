@@ -27,6 +27,7 @@ import {
 import type { Scenario } from "../shared/model";
 import type { api } from "./api";
 import { CodeInsert } from "./CodeInsert";
+import { RemotionScene } from "./RemotionScene";
 import "./making-of.css";
 
 type Request = typeof api;
@@ -441,6 +442,17 @@ export function MakingOf({
                       0,
                       Math.min(1, (fraction - (crossfade ? 0.05 : 0)) * 5),
                     );
+              const art =
+                visual === "remotion" && frame.scene.remotion ? (
+                  <RemotionScene
+                    scene={frame.scene}
+                    settings={frame.scene.remotion}
+                    cueIndex={frame.cueIndex}
+                    progress={outgoing ? 1 : reveal}
+                  />
+                ) : (
+                  <Diagram shot={frame} />
+                );
               return (
                 <div
                   key={
@@ -476,7 +488,7 @@ export function MakingOf({
                       expanded={expanded && i === index}
                       running={running}
                       onExpand={() => setExpanded(true)}
-                      fallback={<Diagram shot={frame} />}
+                      fallback={art}
                     />
                   ) : visual === "code" ? (
                     <CodeInsert
@@ -495,7 +507,7 @@ export function MakingOf({
                       fraction={outgoing ? 1 : fraction}
                     />
                   ) : (
-                    <Diagram shot={frame} />
+                    art
                   )}
                 </div>
               );

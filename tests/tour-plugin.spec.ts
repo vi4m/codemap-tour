@@ -122,6 +122,33 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
                 { text: "Run the worker.", focus: 2, stop: 2 },
               ],
             },
+            {
+              title: "Compare actual results",
+              visual: "remotion",
+              remotion: { layout: "cards", details: ["value: 1", "value: 2"] },
+              items: ["Before", "After"],
+              cues: [
+                {
+                  text: "The earlier value is one.",
+                  focus: 1,
+                  stop: 1,
+                  side: "before",
+                },
+                { text: "The new value is two.", focus: 2, stop: 1 },
+              ],
+            },
+            {
+              title: "Focus on one result",
+              visual: "remotion",
+              remotion: {
+                layout: "spotlight",
+                details: ["value: 1", "value: 2"],
+              },
+              items: ["Before", "After"],
+              cues: [
+                { text: "Only the new result is in view.", focus: 2, stop: 1 },
+              ],
+            },
           ],
         },
         taskContext: {
@@ -550,6 +577,36 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
       [146, 185, 234, 255],
       [88, 209, 197, 255],
     ]);
+    await film.getByRole("button", { name: /05 · Compare/ }).click();
+    const cards = film.locator('[data-visual="remotion"]');
+    const activeCard = cards.locator('[aria-current="true"]');
+    await expect(cards.locator(".mo-remotion-card")).toHaveCount(2);
+    await expect(activeCard).toContainText("value: 1");
+    await film.getByRole("button", { name: "Play", exact: true }).click();
+    await expect
+      .poll(
+        async () => {
+          const opacity = Number(
+            await activeCard.evaluate((el: HTMLElement) => el.style.opacity),
+          );
+          return opacity > 0.65 && opacity < 1;
+        },
+        { intervals: [20], timeout: 2000 },
+      )
+      .toBe(true);
+    await film.getByRole("button", { name: "Pause", exact: true }).click();
+    const pausedTransform = await activeCard.evaluate(
+      (el: HTMLElement) => el.style.transform,
+    );
+    await page.waitForTimeout(140);
+    expect(
+      await activeCard.evaluate((el: HTMLElement) => el.style.transform),
+    ).toBe(pausedTransform);
+    await film.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(activeCard).toContainText("value: 2");
+    await film.getByRole("button", { name: /06 · Focus/ }).click();
+    await expect(cards.locator(".mo-remotion-card")).toHaveCount(1);
+    await expect(activeCard).toContainText("value: 2");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await film.getByRole("button", { name: /03 · Choose/ }).click();
     await film.getByRole("button", { name: "Next", exact: true }).click();
