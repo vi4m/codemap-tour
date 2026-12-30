@@ -491,6 +491,7 @@
   animation-play-state: paused;
   transition: none;
 }
+.mo[data-playing="false"] .mo-row-mark,
 .mo[data-playing="false"] .mo-figure,
 .mo[data-playing="false"] .mo-pointer,
 .mo[data-playing="false"] .mo-mark,
@@ -712,12 +713,6 @@
   margin: 4px auto;
   color: var(--gold);
   background: #ffcb7812;
-}
-.mo[data-captions="false"] .mo-enlarge :is(img, canvas) {
-  max-height: 60dvh;
-}
-.mo[data-captions="false"] .mo-expanded .mo-enlarge :is(img, canvas) {
-  max-height: 80dvh;
 }
 .mo[data-captions="false"] .mo-source {
   margin-top: 12px;

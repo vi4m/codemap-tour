@@ -54,12 +54,10 @@ async function load(
 function MarkedImage({
   capture,
   src,
-  full,
   fail,
 }: {
   capture: Capture;
   src: string;
-  full: boolean;
   fail: () => void;
 }) {
   const [ratio, setRatio] = useState(0);
@@ -72,7 +70,9 @@ function MarkedImage({
     <div
       className="mo-image-plane"
       style={{
-        width: ratio ? `min(100%, ${ratio * (full ? 72 : 46)}dvh)` : "100%",
+        width: ratio
+          ? `min(100%, calc(${ratio} * var(--capture-height)))`
+          : "100%",
       }}
     >
       <img
@@ -236,7 +236,6 @@ export function AppCapture({
         key={capture.hash}
         src={media}
         capture={capture}
-        full={full}
         fail={() => setError(true)}
       />
     ) : (

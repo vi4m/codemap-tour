@@ -1,3 +1,15 @@
+.mo {
+  --capture-height: 46dvh;
+}
+.mo .mo-expanded {
+  --capture-height: 72dvh;
+}
+.mo[data-captions="false"] {
+  --capture-height: 60dvh;
+}
+.mo[data-captions="false"] .mo-expanded {
+  --capture-height: 80dvh;
+}
 .mo-capture {
   margin: 0 auto;
   width: 100%;
@@ -24,7 +36,7 @@
 .mo-enlarge canvas {
   display: block;
   width: 100%;
-  max-height: 46dvh;
+  max-height: var(--capture-height);
   object-fit: contain;
 }
 .mo-enlarge span {
@@ -80,7 +92,7 @@
 .mo-expanded canvas {
   display: block;
   margin: auto;
-  max-height: 72dvh;
+  max-height: var(--capture-height);
   width: 100%;
   object-fit: contain;
 }

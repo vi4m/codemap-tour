@@ -404,6 +404,7 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     ).not.toBeTruthy();
     await expect(film.locator(".mo-enlarge img")).toBeVisible();
     await expect(film.locator(".mo-row-mark")).toHaveText("SID 18432");
+    await expect(film.locator(".mo-row-mark")).toHaveCSS("opacity", "1");
     await film.getByRole("button", { name: "Expand application view" }).click();
     const marked = reader.getByRole("dialog").locator(".mo-row-mark");
     await expect(marked).toBeVisible();
