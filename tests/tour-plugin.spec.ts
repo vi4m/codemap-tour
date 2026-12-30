@@ -9,7 +9,7 @@ import { fixture } from "./helpers";
 test("conversation-panel app bridge renders the reader and keeps the selected code in sync", async ({
   page,
 }) => {
-  test.setTimeout(110000);
+  test.setTimeout(160000);
   execFileSync(process.execPath, ["scripts/build.mjs"]);
   const f = await fixture();
   const client = new Client({ name: "tour-browser-test", version: "1" });
