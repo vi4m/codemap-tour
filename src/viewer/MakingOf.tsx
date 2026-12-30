@@ -9,6 +9,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clapperboard,
+  Captions,
+  CaptionsOff,
   CodeXml,
   Pause,
   Play,
@@ -92,6 +94,21 @@ function Diagram({ shot }: { shot: Shot }) {
   );
 }
 
+function sectionOf({ scene, cue }: Shot) {
+  if (cue.section) return cue.section;
+  // Older spotlight introductions put the scope in the focused heading.
+  if (
+    scene.remotion?.layout === "spotlight" &&
+    /^(Wprowadzenie|Introduction)$/i.test(scene.title)
+  ) {
+    const heading = scene.items[cue.focus - 1];
+    if (/^(Usługa|Service) · /i.test(heading)) return "service";
+    if (/^(Projekt|Project) · /i.test(heading)) return "project";
+    if (/^(Zmiana w PR|PR change)/i.test(heading)) return "change";
+  }
+  if (scene.visual === "checks") return "tests";
+}
+
 function sequence(movie: Movie) {
   return movie.scenes.flatMap((scene, sceneIndex) =>
     scene.cues.map((cue, cueIndex) => ({ scene, cue, sceneIndex, cueIndex })),
@@ -136,11 +153,11 @@ export function MakingOf({
   const choice = settings?.choice;
   const model = settings?.models.find((m) => m.id === choice?.model);
   const version = useRef(0);
-  async function preferences(next?: Choice) {
+  async function preferences(next?: Choice, captions?: boolean) {
     const id = ++version.current;
     const saved = await request<Settings>("/voices", {
       method: "POST",
-      body: JSON.stringify({ choice: next }),
+      body: JSON.stringify({ choice: next, captions }),
     });
     if (id !== version.current) return;
     if (!saved.models?.length) return;
@@ -181,6 +198,24 @@ export function MakingOf({
   const shot = shots[index];
   const { scene, cue, sceneIndex } = shot;
   const { ref } = cueSource(scenario, cue);
+  const section = sectionOf(shot);
+  const sectionLabels = {
+    service: pl ? "Wprowadzenie do usługi" : "Service introduction",
+    project: pl ? "Wprowadzenie do projektu" : "Project introduction",
+    change: pl ? "Wprowadzenie do zmiany w PR" : "PR introduction",
+    implementation: pl ? "Implementacja" : "Implementation",
+    tests: pl ? "Testy" : "Tests",
+  };
+  const afterService =
+    section === "service"
+      ? shots.findIndex((item, i) => i > index && sectionOf(item) !== "service")
+      : -1;
+  const captionsEnabled = settings?.captions ?? true;
+  const showCaptions =
+    captionsEnabled || muted || status === "captions" || !!failed;
+  const captionLabel = pl
+    ? "Napisy podczas narracji"
+    : "Captions during narration";
   const finished = index === shots.length - 1 && fraction >= 1;
 
   useEffect(
@@ -356,6 +391,7 @@ export function MakingOf({
       aria-label="Making of"
       hidden={!visible}
       data-audio={status}
+      data-captions={showCaptions}
       data-playing={running}
     >
       <div
@@ -432,6 +468,7 @@ export function MakingOf({
               const frame = shots[i],
                 visual = frame.scene.visual;
               const capture = captureAt(i);
+              const scope = sectionOf(frame);
               const outgoing = i < index,
                 upcoming = i > index;
               const opacity = outgoing ? 1 - blend : blend;
@@ -477,7 +514,7 @@ export function MakingOf({
                       : undefined
                   }
                 >
-                  <small>{movie.title}</small>
+                  <small>{scope ? sectionLabels[scope] : movie.title}</small>
                   <h2>{frame.scene.title}</h2>
                   {capture ? (
                     <AppCapture
@@ -513,7 +550,7 @@ export function MakingOf({
               );
             })}
           </div>
-          <div className="mo-sub" aria-live="polite">
+          <div className="mo-sub" aria-live="polite" hidden={!showCaptions}>
             {cue.text}
           </div>
           <button
@@ -556,6 +593,20 @@ export function MakingOf({
               {model.nonCommercial ? " · CC BY-NC 4.0" : ""}
             </div>
           ) : null}
+          {afterService >= 0 && (
+            <button
+              className="mo-skip-intro"
+              onClick={() => {
+                setPreview(false);
+                jump(afterService);
+              }}
+            >
+              {pl
+                ? "Pomiń wprowadzenie do usługi"
+                : "Skip service introduction"}
+              <ChevronRight size={16} />
+            </button>
+          )}
           <div className="mo-strip">
             {shots.map((s, i) => (
               <button
@@ -614,6 +665,17 @@ export function MakingOf({
                     ? "Głos lokalny"
                     : "Local voice"}
             </small>
+            <button
+              aria-label={captionLabel}
+              title={captionLabel}
+              aria-pressed={captionsEnabled}
+              disabled={!settings}
+              onClick={() =>
+                void preferences(undefined, !captionsEnabled).catch(() => {})
+              }
+            >
+              {captionsEnabled ? <Captions /> : <CaptionsOff />}
+            </button>
             <button
               aria-pressed={muted}
               aria-label={pl ? "Wycisz" : "Mute"}

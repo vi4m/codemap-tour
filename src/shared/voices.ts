@@ -26,6 +26,7 @@ export type VoiceOption = {
   nonCommercial?: boolean;
 };
 export type Settings = {
+  captions: boolean;
   models: VoiceOption[];
   choice: Choice;
   saved: Partial<Record<ModelId, string>>;

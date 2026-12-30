@@ -707,3 +707,18 @@
     transform: none !important;
   }
 }
+
+.mo .mo-skip-intro {
+  margin: 4px auto;
+  color: var(--gold);
+  background: #ffcb7812;
+}
+.mo[data-captions="false"] .mo-enlarge :is(img, canvas) {
+  max-height: 60dvh;
+}
+.mo[data-captions="false"] .mo-expanded .mo-enlarge :is(img, canvas) {
+  max-height: 80dvh;
+}
+.mo[data-captions="false"] .mo-source {
+  margin-top: 12px;
+}

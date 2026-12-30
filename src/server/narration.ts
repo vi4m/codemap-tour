@@ -1,4 +1,5 @@
 import { SpeechWorker } from "./speech-worker";
+import { speechText } from "./pronunciation";
 import { languageFor, type VoicePreferences } from "./voices";
 import type { Choice, SpeechResult } from "../shared/voices";
 import { execFile } from "node:child_process";
@@ -109,15 +110,16 @@ export class Narrator {
     )
       return { wav: null, failed: "changed" };
     const { model, voice } = chosen;
-    const key = JSON.stringify([movie.language, model, voice, line.text]);
+    const spoken = speechText(movie.language, line.text);
+    const key = JSON.stringify([movie.language, model, voice, spoken]);
     let speak: () => Promise<string>;
     if (model === "system" || model === "custom") {
-      speak = () => synthesize(movie.language, line.text, model === "custom");
+      speak = () => synthesize(movie.language, spoken, model === "custom");
     } else {
       const job = this.preferences.installer.prepare(model, lang);
       if (!job.runtime) return job.status;
       const runtime = job.runtime;
-      speak = () => this.worker.speak(runtime, model, lang, voice, line.text);
+      speak = () => this.worker.speak(runtime, model, lang, voice, spoken);
     }
     if (downloadOnly) return { wav: null };
     const cached = this.cache.get(key);

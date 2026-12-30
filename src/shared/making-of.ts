@@ -10,6 +10,12 @@ const cueSchema = z
     side: z.enum(["before", "after"]).default("after"),
     fragment: index.max(8).default(1),
     focus: index.max(6),
+    section: z
+      .enum(["service", "project", "change", "implementation", "tests"])
+      .describe(
+        "Presentation section. Mark each service introduction cue as service to enable skipping it.",
+      )
+      .optional(),
     highlight: z
       .object({ startLine: index, endLine: index.optional() })
       .strict()

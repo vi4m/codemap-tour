@@ -1,3 +1,4 @@
+import { speechText } from "../src/server/pronunciation";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, writeFile, readdir, mkdir, unlink } from "node:fs/promises";
@@ -86,6 +87,10 @@ test("model and voice persist per language without preparing either engine", asy
     );
   const prefs = open();
   const lang = prefs.settings("pl");
+  assert.equal(lang.captions, true);
+  prefs.settings("pl", undefined, false);
+  assert.equal(open().settings("pl").captions, false);
+  assert.equal(open().settings("en").captions, true);
   assert.throws(() =>
     prefs.settings("pl", { model: "wilga", voice: "invalid" }),
   );
@@ -156,4 +161,14 @@ test("failed downloads can be retried and simultaneous requests reuse the same j
   for (let i = 0; i < 100 && !job.runtime; i++)
     await new Promise((r) => setTimeout(r, 10));
   assert.ok(job.runtime);
+});
+
+test("Polish speech adapts technical words without rewriting identifiers or other languages", () => {
+  const caption =
+    "Playbook, playbooka, playbooków. Pull request w pull requeście. MyPlaybookId.";
+  assert.equal(
+    speechText("pl-PL", caption),
+    "plejbuk, plejbuka, plejbuków. pul rikłest w pul rikłeście. MyPlaybookId.",
+  );
+  assert.equal(speechText("en", caption), caption);
 });

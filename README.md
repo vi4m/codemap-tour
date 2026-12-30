@@ -23,7 +23,7 @@ codex plugin marketplace upgrade codemap-tour
 
 Install the updated plugin through Codex and restart the desktop app to replace an already running backend.
 
-## Making of · 0.9.0
+## Making of · 0.10.0
 
 Ask the Code Tour skill for a PR walkthrough in your language. On nontrivial changes the skill adds an animated introduction. It chooses how to show each problem, writes captions, and connects every sentence to a captured fragment. A click on **Play** starts local narration. **Show code** pauses at the current sentence and opens its exact side and fragment. **Making of** returns to the same point. Use the scene titles and segments to replay individual parts. Existing tours without a movie still open in the reader.
 
@@ -40,6 +40,10 @@ To highlight a row during a cue, include `annotations: [{x: 0.05, y: 0.4, width:
 **Making of** can replace a schematic cue with a screenshot or silent recording of the application. Opening the player or selecting a scene shows a still first frame until you press **Play**. Click a capture to expand the film without interrupting narration. The player stays expanded across cues. Press Escape or close the preview to return. The movie clock drives the clip, including after a jump back from code. The reader draws clips on a canvas and uses the narration clock for animated WebP. Pause narration to scrub an expanded clip independently. For hosts without video decoding, use animated WebP or a screenshot. The underlying diagram remains available if decoding fails.
 
 After publishing a movie, call `tour_attach_media` with its `tourId` and a complete list such as `files: [{scene: 1, cue: 2, path: "test-results/menu.mp4", alt: "The row menu opens"}]`. Use repository-relative PNG, JPEG, WebP, MP4 or WebM files (6 MiB each, 24 MiB total). Both indexes start at one. Use synthetic data and inspect the capture before attaching. Only descriptions and file metadata travel with normal tour state. The local reader fetches the media in chunks. Updating the cue or changing its source hides a stale attachment. Use an empty list to detach everything. Local copies remain under the data directory in `media/<tourId>` until removed.
+
+Mark each introductory cue with `section: "service"`, `"project"` or `"change"`. **Skip service introduction** jumps past consecutive service cues and preserves playback state. Use `"implementation"` and `"tests"` for subsequent sections. Introduce the test suite with its own slide showing which parts of the system each test exercises.
+
+The captions button stores your narration subtitle preference per language. Muted playback and unavailable speech fall back to visible text. Polish speech expands common technical terms phonetically while captions retain the original spelling.
 
 ### Remotion scenes in Making of
 

@@ -130,6 +130,7 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
               cues: [
                 {
                   text: "The earlier value is one.",
+                  section: "service",
                   focus: 1,
                   stop: 1,
                   side: "before",
@@ -297,10 +298,12 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
       ["Lessac"],
     ];
     let downloaded = false;
+    let captions = true;
     await page.route("**/tour-test-mcp", async (route) => {
       const params = route.request().postDataJSON();
       if (params.name === "tour_voice_settings") {
         choice = params.arguments.choice ?? choice;
+        captions = params.arguments.captions ?? captions;
         const models = picks.map((id, i) => ({
           id,
           name: names[i],
@@ -311,7 +314,7 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
         await route.fulfill({
           json: {
             content: [],
-            structuredContent: { models, choice, saved: {} },
+            structuredContent: { models, choice, saved: {}, captions },
           },
         });
         return;
@@ -370,6 +373,11 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     await expect(film).toBeVisible();
     await expect(film.locator(".current")).toHaveText(/Worker/);
     await expect(film.locator(".selected")).toHaveText("Input");
+    const cc = film.getByRole("button", { name: "Captions during narration" });
+    await cc.click();
+    await expect(film.locator(".mo-sub")).toBeHidden();
+    await cc.click();
+    await expect(film.locator(".mo-sub")).toBeVisible();
     const photo = await page.locator("iframe").screenshot();
     await writeFile(f.repo + "/capture.png", photo);
     const tourId = (published.structuredContent as { tourId: string }).tourId;
@@ -594,6 +602,14 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
           ),
       )
       .toEqual([14, 14]);
+    await expect(activeCard).toContainText("value: 1");
+    const skipIntro = film.getByRole("button", {
+      name: "Skip service introduction",
+    });
+    await skipIntro.click();
+    await expect(activeCard).toContainText("value: 2");
+    await expect(skipIntro).toHaveCount(0);
+    await film.getByRole("button", { name: "Previous", exact: true }).click();
     await expect(activeCard).toContainText("value: 1");
     await film.getByRole("button", { name: "Play", exact: true }).click();
     await expect

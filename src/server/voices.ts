@@ -13,6 +13,7 @@ import { VoiceInstaller } from "./voice-install";
 import { z } from "zod";
 import { voiceChoiceSchema } from "../shared/voices";
 const stored = z.object({
+  captions: z.boolean().default(true),
   choice: voiceChoiceSchema,
   saved: z.record(z.string(), z.string()),
 });
@@ -84,7 +85,7 @@ export class VoicePreferences {
   ) {
     this.installer = installer ?? new VoiceInstaller(root);
   }
-  settings(lang: string, save?: Choice): Settings {
+  settings(lang: string, save?: Choice, showCaptions?: boolean): Settings {
     if (!/^[a-z]{2}$/.test(lang)) throw Error("Unknown language.");
     const models: VoiceOption[] = supportedModels(lang).map((id) => {
       const model = catalog[id];
@@ -116,9 +117,11 @@ export class VoicePreferences {
     const valid = (c: Choice) =>
       models.some((m) => m.id === c.model && m.voices.includes(c.voice));
     let current: Choice = { model: models[0].id, voice: models[0].voices[0] };
+    let captions = true;
     const saved: Settings["saved"] = {};
     try {
       const previous = stored.parse(JSON.parse(readFileSync(path, "utf8")));
+      captions = previous.captions;
       if (valid(previous.choice)) current = previous.choice;
       for (const m of models)
         if (m.voices.includes(previous.saved[m.id]))
@@ -131,14 +134,17 @@ export class VoicePreferences {
         throw Error("Voice unavailable for this model or language.");
       current = save;
       saved[save.model] = save.voice;
+    }
+    if (save || showCaptions !== undefined) {
+      captions = showCaptions ?? captions;
       mkdirSync(this.root, { recursive: true, mode: 0o700 });
       const tmp = path + "." + randomUUID();
-      writeFileSync(tmp, JSON.stringify({ choice: save, saved }), {
+      writeFileSync(tmp, JSON.stringify({ choice: current, saved, captions }), {
         mode: 0o600,
         flag: "wx",
       });
       renameSync(tmp, path);
     }
-    return { models, choice: current, saved };
+    return { models, choice: current, saved, captions };
   }
 }
