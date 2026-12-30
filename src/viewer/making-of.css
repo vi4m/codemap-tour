@@ -656,7 +656,6 @@
   margin: 0 auto;
 }
 .mo-remotion-tiles {
-  display: grid;
   gap: 16px;
   padding: 14px;
 }

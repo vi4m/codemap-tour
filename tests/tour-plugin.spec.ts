@@ -581,6 +581,19 @@ test("conversation-panel app bridge renders the reader and keeps the selected co
     const cards = film.locator('[data-visual="remotion"]');
     const activeCard = cards.locator('[aria-current="true"]');
     await expect(cards.locator(".mo-remotion-card")).toHaveCount(2);
+    await expect(cards.locator(".mo-remotion-tiles")).toHaveCSS(
+      "display",
+      "grid",
+    );
+    await expect
+      .poll(() =>
+        cards
+          .locator(".mo-remotion-card")
+          .evaluateAll((items) =>
+            items.map((item) => (item as HTMLElement).offsetTop),
+          ),
+      )
+      .toEqual([14, 14]);
     await expect(activeCard).toContainText("value: 1");
     await film.getByRole("button", { name: "Play", exact: true }).click();
     await expect

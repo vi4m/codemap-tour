@@ -29,6 +29,7 @@ function Cards({ items, settings, focus }: Content) {
         "mo-remotion-tiles" + (spotlight ? " mo-remotion-spotlight" : "")
       }
       style={{
+        display: "grid",
         gridTemplateColumns:
           spotlight || items.length === 1 ? "1fr" : "1fr 1fr",
       }}
